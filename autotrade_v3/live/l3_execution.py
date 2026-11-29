@@ -30,7 +30,7 @@ from autotrade_v3.l2_core import hard_tp_sl
 from .l4_control import (ACTIVE, FILLED, PARTIALLY_FILLED, TERMINAL_UNFILLED, ControlLog, L4Reader, OrderEvidence,
                          extract_order, order_id_of)
 from .sanitize import clean, clean_text
-from .store import CLAIMED, EXISTS
+from .store import EXISTS
 from .transport import BingXApiError
 
 log = logging.getLogger("autotrade_v3.l3")
