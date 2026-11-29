@@ -44,8 +44,8 @@ def test_main_dashboard_renders_plus44_at_root() -> None:
     assert 'data-testid="ninlab-yearly-table"' in all_md
     assert 'data-testid="ninlab-reconciliation-box"' in all_md
     assert 'data-testid="ninlab-combo-table"' in all_md
-    assert "V3PLUS43_V2_1_TP" in all_md
-    assert "+$1,691.79" in all_md
+    assert "V3PLUS43_GUARD17" in all_md
+    assert "+$1,758.47" in all_md
     assert "+$1,168.42" not in all_md
     assert "pnl_own_entry" in all_md
     assert "DEVELOPMENT" in all_md
@@ -60,20 +60,20 @@ def test_plus44_list_runs_includes_base_and_stress() -> None:
     runs = plus44_source.list_runs()
     assert [r.cost_profile for r in runs] == ["IDEAL", "BASE", "STRESS"]
     ideal_run, base_run, stress_run = runs
-    assert ideal_run.net_profit == pytest.approx(1932.3490, abs=1e-3)
-    assert base_run.net_profit == pytest.approx(1691.7905, abs=1e-3)
-    assert stress_run.net_profit == pytest.approx(1242.8353, abs=1e-3)
-    assert ideal_run.entry_count == 6560
-    assert base_run.entry_count == 6560
-    assert stress_run.entry_count == 6560
+    assert ideal_run.net_profit == pytest.approx(1982.0833, abs=1e-3)
+    assert base_run.net_profit == pytest.approx(1758.4705, abs=1e-3)
+    assert stress_run.net_profit == pytest.approx(1317.3663, abs=1e-3)
+    assert ideal_run.entry_count == 6489
+    assert base_run.entry_count == 6489
+    assert stress_run.entry_count == 6489
 
     base_payload = plus44_source.load_payload(base_run)
     stress_payload = plus44_source.load_payload(stress_run)
     assert base_payload is not None and stress_payload is not None
     base_rec = base_payload["breakdowns"]["reconciliation"]
     stress_rec = stress_payload["breakdowns"]["reconciliation"]
-    assert base_rec["prune23_summary_net"] == pytest.approx(924.0799919104808)
-    assert stress_rec["prune23_summary_net"] == pytest.approx(616.9395952240635)
+    assert base_rec["prune23_summary_net"] == pytest.approx(963.8982723004615)
+    assert stress_rec["prune23_summary_net"] == pytest.approx(663.5824470490197)
     assert base_rec["plus44_delta_vs_summary"] == pytest.approx(0.0, abs=1e-6)
     assert stress_rec["plus44_delta_vs_summary"] == pytest.approx(0.0, abs=1e-6)
 

@@ -17,7 +17,7 @@ import pandas as pd
 from autotrade_v3.dashboard.all_signals import RunReport, VerificationResult
 
 
-DEFAULT_OUTPUT = Path("research/v3_lab_11_plus31/outputs/plus43_v2_1_tp_only")
+DEFAULT_OUTPUT = Path("research/v3_lab_11_plus31/outputs/plus43_guard17_all_signals")
 PLUS43_GROUP = "PRUNE23_PLUS_TV20"
 PLUS44_GROUP = PLUS43_GROUP
 PRUNE23_GROUP = "PRUNE23_ONLY"
