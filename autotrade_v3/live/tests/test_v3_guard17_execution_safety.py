@@ -52,7 +52,7 @@ class GuardFakeBingX(FakeBingX):
         self.limit_post_mode: str = "ok"  # ok | timeout | reject | prefilled_timeout
         self.last_limit_oid: str | None = None
 
-    def place_limit_entry(self, symbol, side, qty, limit_price, leverage, client_order_id=None, price_precision=None):
+    def place_limit_entry(self, symbol, side, qty, limit_price, leverage, client_order_id=None, price_precision=None, *, tp_price, sl_price):
         tick = 10.0 ** (-int(price_precision)) if price_precision is not None else 0.1
         params = {
             "symbol": symbol,
@@ -63,6 +63,8 @@ class GuardFakeBingX(FakeBingX):
             "price": str(round_limit_price_to_tick(float(limit_price), symbol, side, tick_size=tick)),
             "clientOrderId": client_order_id,
             "leverage": leverage,
+            "takeProfit": {"type": "TAKE_PROFIT_MARKET", "stopPrice": tp_price},
+            "stopLoss": {"type": "STOP_MARKET", "stopPrice": sl_price},
         }
         self.limit_posts.append(params)
         if self.limit_post_mode == "reject":
@@ -75,9 +77,7 @@ class GuardFakeBingX(FakeBingX):
         order["avgPrice"] = "0"
         self.last_limit_oid = order["orderId"]
         if self.limit_post_mode == "prefilled_timeout":
-            order["status"] = "FILLED"
-            order["executedQty"] = params["quantity"]
-            order["avgPrice"] = params["price"]
+            self.simulate_limit_fill(order["orderId"], executed_qty=params["quantity"], avg_price=params["price"])
             raise RuntimeError("ReadTimeout after BingX accepted & filled LIMIT")
         return {"code": 0, "data": {"order": {"orderId": order["orderId"], "clientOrderId": client_order_id}}}
 
@@ -95,6 +95,19 @@ class GuardFakeBingX(FakeBingX):
         o["executedQty"] = executed_qty
         o["avgPrice"] = avg_price
         o["status"] = status
+        # Mock exchange-native attached children, not separate engine POSTs.
+        post = next(p for p in self.limit_posts if p["clientOrderId"] == o["clientOrderId"])
+        for field in ("stopLoss", "takeProfit"):
+            leg = post[field]
+            if field not in o:
+                child = self._create({"symbol": o["symbol"], "side": "SELL" if o["side"] == "BUY" else "BUY",
+                                      "positionSide": o["positionSide"], "type": leg["type"],
+                                      "quantity": executed_qty, "stopPrice": str(leg["stopPrice"])}, "NEW")
+                o[field] = {"orderId": child["orderId"]}
+            child = self.orders[o[field]["orderId"]]
+            child["origQty"] = executed_qty
+            if self.leg_mode.get("STOP_MARKET") == "reject":
+                child["status"] = "REJECTED" if field == "stopLoss" else "CANCELED"
 
 
 def _make_m15_df(
@@ -404,6 +417,8 @@ def test_m3_pullback_limit_full_fill_and_price_bound(side: str) -> None:
     post = client.limit_posts[0]
     assert post["positionSide"] == ("LONG" if side == "BUY" else "SHORT")
     assert post["clientOrderId"] == guard_client_order_id(sig_m3.event_id)
+    assert post["takeProfit"]["type"] == "TAKE_PROFIT_MARKET"
+    assert post["stopLoss"]["type"] == "STOP_MARKET"
     limit_px = float(post["price"])
     assert (limit_px <= entry) if side == "BUY" else (limit_px >= entry)
     assert store.get_guard_order(sig_m3.event_id)["order_status"] == "PENDING_LIMIT"
@@ -415,40 +430,31 @@ def test_m3_pullback_limit_full_fill_and_price_bound(side: str) -> None:
     row = store.get_guard_order(sig_m3.event_id)
     assert row["protection_status"] == "CONFIRMED"
     assert float(row["protected_qty"]) == pytest.approx(float(post["quantity"]))
+    assert client.order_posts == []
+    assert store.executions[sig_m3.event_id]["sl_order_id"]
+    assert store.executions[sig_m3.event_id]["tp_order_id"]
 
 
-def test_m3_partial_and_incremental_fills_protect_every_tranche_immediately() -> None:
-    _, reg, store, client, _, guard, _ = _make_guard_env(execution_mode="live")
-    df0 = _make_m15_df(40, fomo_last_bar=True, side="BUY")
-    close_ms = int(df0["close_time"].iloc[-1])
-    sig_m3 = _sig_for(reg, "BTC-USDT", 101, "BUY", close_ms=close_ms)
-    t = guard.submit(sig_m3, candles_df=df0)
-    assert t is not None
-    t.join(timeout=5)
-
-    oid = client.last_limit_oid
-    px = client.limit_posts[0]["price"]
-
-    # Step 1: Partial fill of 0.3000 while order remains PARTIALLY_FILLED
-    client.simulate_limit_fill(oid, executed_qty="0.3", avg_price=px, status="PARTIALLY_FILLED")
-    r1 = guard.reconcile_order(sig_m3.event_id)
-    assert r1["order_status"] == "PARTIALLY_FILLED"
-    row1 = store.get_guard_order(sig_m3.event_id)
-    assert float(row1["filled_qty"]) == pytest.approx(0.3)
-    assert float(row1["protected_qty"]) == pytest.approx(0.3)
-    assert row1["protection_status"] == "CONFIRMED"
-    assert len(client.order_posts) == 2  # SL + TP for 0.3 tranche
-
-    # Step 2: Incremental fill brings cumulative to 0.7 -> MUST protect delta 0.4 only!
-    client.simulate_limit_fill(oid, executed_qty="0.7", avg_price=px, status="FILLED")
-    r2 = guard.reconcile_order(sig_m3.event_id)
-    assert r2["order_status"] == "FILLED"
-    row2 = store.get_guard_order(sig_m3.event_id)
-    assert float(row2["filled_qty"]) == pytest.approx(0.7)
-    assert float(row2["protected_qty"]) == pytest.approx(0.7)
-    assert len(client.order_posts) == 4  # Second SL + TP batch for 0.4 tranche
-    assert client.order_posts[2]["quantity"] == "0.4"
-    assert sig_m3.event_id in store.executions and f"{sig_m3.event_id}|p1" in store.executions
+def test_m3_partial_fill_cancels_remainder_and_records_one_native_fill() -> None:
+    _, reg, store, client, _, guard, _ = _make_guard_env()
+    df = _make_m15_df(40, fomo_last_bar=True)
+    sig = _sig_for(reg, "BTC-USDT", 101, close_ms=int(df["close_time"].iloc[-1]))
+    thread = guard.submit(sig, candles_df=df)
+    assert thread is not None
+    thread.join(timeout=5)
+    client.simulate_limit_fill(client.last_limit_oid, executed_qty="0.3",
+                               avg_price=client.limit_posts[0]["price"], status="PARTIALLY_FILLED")
+    result = guard.reconcile_order(sig.event_id)
+    assert result["order_status"] == "CANCELLED"
+    row = store.get_guard_order(sig.event_id)
+    assert float(row["filled_qty"]) == pytest.approx(0.3)
+    assert float(row["protected_qty"]) == pytest.approx(0.3)
+    assert len(client.limit_posts) == 1
+    assert client.order_posts == []
+    assert set(store.executions) == {sig.event_id}
+    ex = store.executions[sig.event_id]
+    assert ex["sl_order_id"] and ex["tp_order_id"]
+    assert ex["stage"] == "protected"
 
 
 # ------------------------------------------------------------------
@@ -630,7 +636,7 @@ def test_limit_monitor_protects_between_candles_and_does_not_duplicate() -> None
         assert float(store.get_guard_order(sig.event_id)["protected_qty"]) == 0.2
         guard.reconcile_order(sig.event_id)
         guard.reconcile_order(sig.event_id)
-        assert len(client.order_posts) == 2
+        assert len(client.order_posts) == 0
     finally:
         monitor.stop()
 
@@ -648,3 +654,29 @@ def test_cancel_unknown_remains_reconcilable() -> None:
     guard.on_closed_candle("BTC-USDT", df)
     assert store.get_guard_order(sig.event_id)["order_status"] == "RECONCILIATION_REQUIRED"
     assert len(store.load_active_guard_orders()) == 1
+
+
+def test_native_limit_unknown_child_never_guesses_or_posts_duplicate_protection() -> None:
+    _, reg, store, client, _, guard, _ = _make_guard_env()
+    df = _make_m15_df(40, fomo_last_bar=True)
+    sig = _sig_for(reg, "BTC-USDT", 101, close_ms=int(df["close_time"].iloc[-1]))
+    t = guard.submit(sig, candles_df=df)
+    assert t is not None
+    t.join(timeout=5)
+    client.simulate_limit_fill(client.last_limit_oid, executed_qty="0.5",
+                               avg_price=client.limit_posts[0]["price"])
+    parent = client.orders[client.last_limit_oid]
+    del parent["stopLoss"]
+    del parent["takeProfit"]
+    result = guard.reconcile_order(sig.event_id)
+    assert result["order_status"] == "RECONCILIATION_REQUIRED"
+    assert not client.order_posts
+    assert "BTC-USDT/101" in guard.status()["halted_strategies"]
+
+
+def test_guard_defaults_live_and_legacy_resize_off(monkeypatch) -> None:
+    monkeypatch.delenv("V3_EXECUTION_GUARD_MODE", raising=False)
+    monkeypatch.delenv("V3_SL_RESIZE_MODE", raising=False)
+    settings = V3Settings()
+    assert settings.execution_guard_mode == "live"
+    assert settings.sl_resize_mode == "off"
