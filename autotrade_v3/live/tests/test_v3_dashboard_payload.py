@@ -104,7 +104,7 @@ def test_errors_older_than_24h_are_not_counted_and_candles_reported() -> None:
 def test_execution_guard_counts_do_not_pollute_open_positions_or_losses() -> None:
     guard_orders = [
         {"signal_id": "SIG1", "strategy_key": "BTC-USDT/101", "symbol": "BTC-USDT", "combo_name": "C11",
-         "side": "BUY", "guard_mode": "M3", "execution_mode": "shadow", "guard_decision": "PLACE_PULLBACK_LIMIT",
+         "side": "BUY", "guard_mode": "M3", "execution_mode": "live", "guard_decision": "PLACE_PULLBACK_LIMIT",
          "decision_reason": "fomo_triggered", "limit_price": 99000.0, "filled_qty": 0.0, "protected_qty": 0.0,
          "order_status": "PENDING_LIMIT", "fill_status": "UNFILLED", "protection_status": "NONE",
          "signal_ms": NOW - 600_000, "expire_time_ms": NOW + 1_200_000},
@@ -172,3 +172,43 @@ def test_dashboard_serializes_real_postgres_numeric_guard_rows() -> None:
         else:
             assert recent["signal_id"] == "TEST"
             assert recent["actual_entry"] is None
+
+
+def test_guard_counts_follow_actual_live_execution_states() -> None:
+    def row(mode, status, **fields):
+        return {"symbol": "BTC-USDT", "combo_name": "TIER", "signal_ms": NOW - 1000,
+                "execution_mode": "live", "guard_mode": mode, "order_status": status, **fields}
+
+    guard = [
+        row("M3", "CANCELLED", decision_reason="TIMEOUT_CONFIRMED_NOT_FOUND"),
+        row("M3", "PARTIALLY_FILLED", filled_qty=0.001),
+        row("M2", "WAIT_CONFIRM"),
+        row("M2", "FILLED", fill_status="DELEGATED_L3", entry_filled_qty=0.002),
+        row("M2", "FILLED", fill_status="DELEGATED_L3"),
+        row("M1", "FILLED", fill_status="DELEGATED_L3", entry_filled_qty=0.003),
+        row("M1", "CANCELLED", guard_decision="VETO"),
+        row("M2", "CANCELLED", decision_reason="COOLDOWN_HOLD_FAILED"),
+        row("M2", "CANCELLED", decision_reason="M2_BLOCKED_AT_CONFIRM"),
+        row("M3", "CANCELLED", decision_reason="LIMIT_INVALIDATED_M15_CLOSE"),
+        row("M3", "EXPIRED", decision_reason="LIMIT_TTL_EXPIRED"),
+        row("M3", "RECONCILIATION_REQUIRED", protection_status="FAILED", filled_qty=0.001),
+        row("M3", "FILLED", protection_status="FAILED", filled_qty=0.001),
+        {**row("M3", "PENDING_LIMIT"), "execution_mode": "shadow"},
+    ]
+    result = _build(guard_orders=guard)["execution_guard"]
+    assert result["data_available"] is True
+    c = result["counts"]
+    assert c["total"] == 14 and c["live"] == 13 and c["shadow"] == 1
+    assert c["pending_limit"] == 1 and c["wait_confirm"] == 1
+    assert c["filled"] == 5
+    assert c["m1_veto"] == c["m2_veto"] == 1 and c["vetoed"] == 2
+    assert c["expired_or_invalidated"] == 2
+    assert c["cancelled"] == 2
+    assert c["reconciliation_required"] == 1
+
+
+def test_guard_unavailable_is_not_zero() -> None:
+    missing = _build(guard_orders=None)["execution_guard"]
+    empty = _build(guard_orders=[])["execution_guard"]
+    assert missing["data_available"] is False and missing["counts"] is None
+    assert empty["data_available"] is True and empty["counts"]["total"] == 0
