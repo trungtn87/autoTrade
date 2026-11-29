@@ -175,6 +175,12 @@ class MemoryStore:
             self._next += 1
             return CLAIMED
 
+    def get_execution(self, event_id: str) -> dict | None:
+        self._maybe_fail("get_execution")
+        with self._lock:
+            row = self.executions.get(event_id)
+            return dict(row) if row is not None else None
+
     def update_execution(self, event_id: str, fields: dict) -> None:
         self._maybe_fail("update_execution")
         with self._lock:
@@ -368,6 +374,10 @@ class PostgresStore:
             (row["event_id"], row["client_order_id"], row["symbol"], row["combo"], row["side"],
              row.get("leverage"), row.get("requested_qty")), fetch="one")
         return CLAIMED if got else EXISTS
+
+    def get_execution(self, event_id: str) -> dict | None:
+        return self._exec(f"SELECT * FROM {SCHEMA}.execution_orders WHERE event_id=%s",
+                          (event_id,), fetch="one")
 
     def update_execution(self, event_id: str, fields: dict) -> None:
         cols = [k for k in fields if k in EXECUTION_COLUMNS]
