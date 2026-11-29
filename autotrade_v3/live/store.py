@@ -270,6 +270,17 @@ class MemoryStore:
         with self._lock:
             self.finances[row["execution_order_id"]] = clean(row)
 
+    def claim_guard_order(self, row: dict) -> str:
+        self._maybe_fail("claim_guard_order")
+        with self._lock:
+            sid = str(row["signal_id"])
+            coid = row.get("client_order_id")
+            if sid in self.guard_orders or (coid and any(
+                    r.get("client_order_id") == coid for r in self.guard_orders.values())):
+                return EXISTS
+            self.upsert_guard_order({"filled_qty": 0, "protected_qty": 0, **row})
+            return CLAIMED
+
     def upsert_guard_order(self, row: dict) -> None:
         self._maybe_fail("upsert_guard_order")
         with self._lock:
@@ -456,6 +467,15 @@ class PostgresStore:
             (row["execution_order_id"], row["event_id"], *[row.get(k) for k in keys], dumps(row.get("raw") or {})))
 
     def upsert_guard_order(self, row: dict) -> None:
+        self._write_guard_order(row, claim=False)
+
+    def claim_guard_order(self, row: dict) -> str:
+        return self._write_guard_order(row, claim=True)
+
+    def _write_guard_order(self, row: dict, *, claim: bool) -> str:
+        row = {"filled_qty": 0, "protected_qty": 0, "decision_reason": "",
+               "order_status": "CREATED", "fill_status": "UNFILLED",
+               "protection_status": "NONE", **row}
         cols = (
             "signal_id", "strategy_key", "strategy_version", "registry_hash", "symbol", "combo_id",
             "combo_name", "timeframe", "side", "guard_mode", "execution_mode", "signal_time",
@@ -468,11 +488,14 @@ class PostgresStore:
         placeholders = ",".join(("%s::jsonb" if c in JSON_COLUMNS else "%s") for c in cols)
         updates = ",".join(f"{c}=excluded.{c}" for c in cols if c != "signal_id")
         vals = [dumps(row.get(c) or {}) if c in JSON_COLUMNS else row.get(c) for c in cols]
-        self._exec(
-            f"INSERT INTO {SCHEMA}.execution_guard_orders({','.join(cols)}) VALUES ({placeholders})"
-            f" ON CONFLICT (signal_id) DO UPDATE SET {updates}, updated_at=now()",
-            tuple(vals),
+        conflict = "ON CONFLICT DO NOTHING" if claim else (
+            f"ON CONFLICT (signal_id) DO UPDATE SET {updates}, updated_at=now()"
         )
+        result = self._exec(
+            f"INSERT INTO {SCHEMA}.execution_guard_orders({','.join(cols)}) VALUES ({placeholders}) "
+            f"{conflict} RETURNING signal_id", tuple(vals), fetch="one",
+        )
+        return CLAIMED if result is not None else EXISTS
 
     def update_guard_order(self, signal_id: str, fields: dict) -> None:
         cols = [k for k in fields if k in GUARD_UPDATE_COLUMNS]
