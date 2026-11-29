@@ -74,6 +74,39 @@ The unified process provides the desired defaults:
 - Dashboard opens directly without login, with public read-only redacted data.
   Archive checks run in-app hourly; no Render or extra hosted collector needed.
 
+## V3 production migration gate (mandatory)
+
+The new image checks the approved V3 schema automatically before its Engine
+lifespan starts. It requires the actual Engine PostgreSQL role to have access
+to all seven tables, required column types and unique keys, identity sequences
+and the existing private RLS contract. It fails startup on incompatible schema,
+without sending exchange requests or changing any table. No-credential offline
+smoke remains supported.
+
+For **pre-replacement** protection, configure the hosting deployment pipeline
+to run the following command inside the candidate image, with the same private
+`DATABASE_URL` as the Engine, before stopping the current writer:
+
+```sh
+python -m autotrade_v3.live.schema_gate
+```
+
+A nonzero result must abort the rollout while leaving the previous healthy
+instance running. The command is read-only and does not start Uvicorn or any
+exchange writer. If it reports a missing migration, apply the reviewed
+additive SQL through the Supabase migration operator, verify migration history
+and rerun the gate before promoting the image. Do not run arbitrary SQL from
+startup and do not grant public access or disable RLS to bypass the check.
+Extend the schema contract and isolated PostgreSQL regression in the same PR
+whenever a future V3 migration changes the required schema.
+
+The repository's startup gate is a second line of defense, **not** evidence that
+Nhân Hòa Vibe runs a pre-replacement hook or preserves the old container. That
+host configuration and the exact deployed SHA must be verified by the operator.
+Never overlap two exchange writers. Keep exchange-native protection in place
+and reconcile existing positions and pending Guard orders before any cutover
+or rollback.
+
 ## Required cutover checks
 
 1. **Before starting this new writer:** stop and disable every older BingX
