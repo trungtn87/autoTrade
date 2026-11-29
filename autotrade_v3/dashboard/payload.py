@@ -159,29 +159,60 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
         if keep(str(g.get("symbol") or ""), str(g.get("combo_name") or ""))
         and _window_ok(g.get("signal_ms"), now_ms, days)
     ]
+    # SHADOW is telemetry, never a real pending order or a live veto.
+    live_rows = [g for g in guard_rows if str(g.get("execution_mode") or "").lower() == "live"]
+
+    def status(g: dict) -> str:
+        return str(g.get("order_status") or "").upper()
+
+    def reason(g: dict) -> str:
+        return str(g.get("decision_reason") or "").upper()
+
+    def expired(g: dict) -> bool:
+        return status(g) in {"EXPIRED", "STALE_EXPIRED"}
+
+    def invalidated(g: dict) -> bool:
+        return status(g) == "INVALIDATED" or (
+            status(g) == "CANCELLED" and reason(g).startswith("LIMIT_INVALIDATED")
+        )
+
+    def veto_m1(g: dict) -> bool:
+        return g.get("guard_mode") == "M1" and (
+            status(g) == "VETOED" or g.get("guard_decision") == "VETO"
+        )
+
+    def veto_m2(g: dict) -> bool:
+        return g.get("guard_mode") == "M2" and status(g) == "CANCELLED" and reason(g) in {
+            "COOLDOWN_HOLD_FAILED", "COOLDOWN_WICK_FAILED", "COOLDOWN_MISSING_EXPECTED_M15_BAR"
+        }
+
+    def cancelled(g: dict) -> bool:
+        return status(g) == "CANCELLED" and not (
+            expired(g) or invalidated(g) or veto_m1(g) or veto_m2(g)
+        )
+
     guard_counts = {
         "total": len(guard_rows),
         "shadow": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "shadow"),
-        "live": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "live"),
-        "pending_limit": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"CREATED", "SUBMITTED", "PENDING_LIMIT", "PARTIAL_FILL", "PARTIALLY_FILLED", "CANCEL_REQUESTED"}),
-        "wait_confirm": sum(1 for g in guard_rows if str(g.get("order_status") or "") == "WAIT_CONFIRM"),
-        "filled": sum(1 for g in guard_rows if str(g.get("fill_status") or "") in {"FILLED", "PARTIAL", "PARTIAL_CANCELLED", "PARTIAL_CLOSED"}),
-        "expired": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"EXPIRED", "STALE_EXPIRED"}),
-        "invalidated": sum(
-            1 for g in guard_rows
-            if str(g.get("order_status") or "") == "INVALIDATED"
-            or str(g.get("decision_reason") or "").startswith("LIMIT_INVALIDATED")
+        "live": len(live_rows),
+        "pending_limit": sum(
+            g.get("guard_mode") == "M3" and status(g) in {
+                "CREATED", "SUBMITTED", "PENDING_LIMIT", "PARTIAL_FILL", "PARTIALLY_FILLED", "CANCEL_REQUESTED"
+            } for g in live_rows
         ),
-        "vetoed": sum(
-            1 for g in guard_rows
-            if str(g.get("guard_decision") or "") == "VETO"
-            or (str(g.get("guard_mode") or "") in {"M1", "M2"} and str(g.get("order_status") or "") == "CANCELLED")
-        ),
-        "reconciliation_required": sum(
-            1 for g in guard_rows
-            if str(g.get("order_status") or "") == "RECONCILIATION_REQUIRED"
-            or str(g.get("protection_status") or "") == "FAILED"
-        ),
+        "wait_confirm": sum(g.get("guard_mode") == "M2" and status(g) == "WAIT_CONFIRM" for g in live_rows),
+        # FILLED in a delegated Market guard row means handed off, not exchange fill.
+        # Only a positive confirmed quantity, from Guard or the exact execution row, counts.
+        "filled": sum(_f(g.get("filled_qty")) > 0 or _f(g.get("entry_filled_qty")) > 0 for g in live_rows),
+        "expired": sum(expired(g) for g in live_rows),
+        "invalidated": sum(invalidated(g) for g in live_rows),
+        "expired_or_invalidated": sum(expired(g) or invalidated(g) for g in live_rows),
+        "m1_veto": sum(veto_m1(g) for g in live_rows),
+        "m2_veto": sum(veto_m2(g) for g in live_rows),
+        "vetoed": sum(veto_m1(g) or veto_m2(g) for g in live_rows),
+        "cancelled": sum(cancelled(g) for g in live_rows),
+        # A terminal order with FAILED protection may already have been force-closed.
+        "reconciliation_required": sum(status(g) == "RECONCILIATION_REQUIRED" for g in live_rows),
     }
     guard_recent = public_or_full(guard_rows[:100], PUBLIC_GUARD_FIELDS)
     # Read the same configuration as the Engine, without accessing its runtime or BingX.
@@ -211,7 +242,8 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
             "enabled": guard_enabled,
             "mode": guard_mode_cfg,
             "strategy_counts": strategy_mode_counts,
-            "counts": guard_counts,
+            "data_available": guard_orders is not None,
+            "counts": guard_counts if guard_orders is not None else None,
             "recent": guard_recent,
         },
         "health": health,
