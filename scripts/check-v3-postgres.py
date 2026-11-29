@@ -175,6 +175,21 @@ with TemporaryDirectory(prefix="v3-pg-") as tmp:
         assert len(store.load_active_guard_orders()) == 1
         store.update_guard_order("SIG_G1", {"order_status": "FILLED", "filled_qty": 0.001, "protected_qty": 0.001, "fill_status": "FILLED", "protection_status": "CONFIRMED"})
         assert len(store.load_active_guard_orders()) == 0
+        # A new Limit intent is a durable insert-only claim, not an upsert.
+        with psycopg.connect(uri) as con:
+            from psycopg.rows import dict_row
+            with con.cursor(row_factory=dict_row) as cur:
+                cur.execute("select * from autotrade_v3.execution_guard_orders where signal_id='SIG_G1'")
+                claim_row = cur.fetchone()
+        assert claim_row is not None
+        claim_row.update(signal_id="SIG_G2", client_order_id="v3g-sig2", order_status="CREATED")
+        assert store.claim_guard_order(claim_row) == CLAIMED
+        assert store.claim_guard_order(claim_row) == EXISTS
+        assert store.mark_guard_submitted("SIG_G2") is True
+        assert store.mark_guard_submitted("SIG_G2") is False
+        assert store.get_guard_order("SIG_G2")["order_status"] == "SUBMITTED"
+        store.update_guard_order("SIG_G2", {"order_status": "CANCELLED"})
+        assert len(store.load_active_guard_orders()) == 0
         # Exercise the real Guard recovery error path against real PostgreSQL.
         # Inject only the load failure; ControlLog and its database write are real.
         from types import SimpleNamespace

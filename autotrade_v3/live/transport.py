@@ -9,7 +9,9 @@ Two small V3 adaptations, no change to V2 code:
 """
 from __future__ import annotations
 
+import json
 import logging
+import math
 import threading
 import time
 from contextlib import contextmanager
@@ -144,8 +146,11 @@ class V3BingXClient(LegacyStyleBingXClient):
         price: float,
         leverage: int,
         client_order_id: str | None = None,
+        *,
+        tp_price: float,
+        sl_price: float,
     ) -> dict:
-        """Submit GTC passive LIMIT entry rounded conservatively to exchange contract tick."""
+        """Submit one GTC LIMIT with native exchange-attached TP and SL."""
         from autotrade_v3.execution_guard import round_limit_price_to_tick
 
         tick_size: float | None = None
@@ -160,6 +165,13 @@ class V3BingXClient(LegacyStyleBingXClient):
 
         limit_px = round_limit_price_to_tick(float(price), symbol, side, tick_size=tick_size)
         side_u = side.upper()
+        tp = float(self.fmt_price(tp_price))
+        sl = float(self.fmt_price(sl_price))
+        if not all(math.isfinite(v) and v > 0 for v in (limit_px, tp, sl)):
+            raise ValueError("invalid attached TP/SL")
+        if not ((side_u == "BUY" and sl < limit_px < tp)
+                or (side_u == "SELL" and tp < limit_px < sl)):
+            raise ValueError("attached TP/SL must bracket the Limit price")
         params = {
             "symbol": symbol,
             "side": side_u,
@@ -169,6 +181,10 @@ class V3BingXClient(LegacyStyleBingXClient):
             "type": "LIMIT",
             "timeInForce": "GTC",
             "positionSide": "LONG" if side_u == "BUY" else "SHORT",
+            "takeProfit": json.dumps({"type": "TAKE_PROFIT_MARKET", "stopPrice": tp,
+                                      "workingType": "MARK_PRICE"}, separators=(",", ":")),
+            "stopLoss": json.dumps({"type": "STOP_MARKET", "stopPrice": sl,
+                                    "workingType": "MARK_PRICE"}, separators=(",", ":")),
         }
         if client_order_id:
             params["clientOrderId"] = str(client_order_id)

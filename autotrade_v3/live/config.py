@@ -75,7 +75,7 @@ class V3Settings:
 
     # SL amendments require controlled BingX STOP_MARKET verification before opt-in.
     # shadow records proposed exact-ID changes; live sends in-place amendments only.
-    sl_resize_mode: str = field(default_factory=lambda: os.getenv("V3_SL_RESIZE_MODE", "shadow").strip().lower())
+    sl_resize_mode: str = field(default_factory=lambda: os.getenv("V3_SL_RESIZE_MODE", "off").strip().lower())
     sl_resize_poll_sec: int = field(default_factory=lambda: max(20, int(os.getenv("V3_SL_RESIZE_POLL_SEC", "30"))))
 
     # L2 strategy registry: default V3_LIVE_44_PLUS43_GUARD17_V1 (rollback: V3_LIVE_44_PLUS43_V2_1_TP_V1, V3_LIVE_44_PLUS44_V1, or V3_LIVE_23_LAB_11_V1)
@@ -83,7 +83,7 @@ class V3Settings:
 
     # Execution Guard 15m (GUARD17): shadow observes & logs decisions while trading M0; live enforces M1/M2/M3; off disables guard.
     execution_guard_enabled: bool = field(default_factory=lambda: _bool("V3_EXECUTION_GUARD_ENABLED", True))
-    execution_guard_mode: str = field(default_factory=lambda: os.getenv("V3_EXECUTION_GUARD_MODE", "shadow").strip().lower())
+    execution_guard_mode: str = field(default_factory=lambda: os.getenv("V3_EXECUTION_GUARD_MODE", "live").strip().lower())
     execution_guard_registry_version: str = field(default_factory=lambda: os.getenv("V3_EXECUTION_GUARD_REGISTRY_VERSION", "PLUS43_GUARD17_V1").strip())
     execution_guard_strategy_override: str = field(default_factory=lambda: os.getenv("V3_EXECUTION_GUARD_STRATEGY_OVERRIDE", "").strip())
 

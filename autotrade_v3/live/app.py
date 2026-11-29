@@ -276,6 +276,7 @@ class Runtime:
                     self.guard.recover_pending()
                 except Exception as exc:
                     self.control.report("L3", "guard_recover_startup", f"Lỗi khôi phục Execution Guard lúc khởi động: {exc}")
+                self.guard.limit_lifecycle.start()
             self.hourly.start()
             if s.execution_enabled:
                 self.sl_resize_poll.start()
@@ -312,6 +313,7 @@ class Runtime:
 
     def stop(self) -> None:
         self.l1.stop()
+        self.guard.limit_lifecycle.stop()
         if self.stream is not None:
             self.stream.stop()
         self.hourly.stop()

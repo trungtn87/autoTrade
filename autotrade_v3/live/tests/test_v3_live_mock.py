@@ -204,16 +204,16 @@ def test_mock_same_error_twice_gives_two_logs_and_two_alerts():
 
 def test_mock_discord_and_db_log_failure_never_block_independent_entry():
     store = MemoryStore()
-    store.fail = {"insert_control_log", "claim_execution", "update_execution", "insert_signal", "append_evidence",
-                  "set_discord_status"}
+    store.fail = {"insert_control_log", "append_evidence", "set_discord_status"}
     sender = RecordingSender(fail=True)
     _, store, client, sender, alert, control, _reader, executor = build(store=store, sender=sender)
-    client.leg_mode["TRAILING_STOP_MARKET"] = "reject"   # cause errors on the first signal
-    executor.execute(sig(combo=1))
-    r = executor.execute(sig(combo=7))
+    # Telemetry and Discord failure are not admission failures.
+    control.report("L3", "test", "simulated alert failure")
+    first = executor.execute(sig(combo=1))
+    second = executor.execute(sig(combo=7))
     assert len(client.entry_posts) == 2
+    assert first["stage"] == second["stage"] == "protected"
     assert all(p["type"] != "MARKET" for p in client.order_posts)
-    assert r["entry_order_id"] and r["sl_order_id"]
     assert control.db_failures > 0 and alert.failures > 0
 
 
@@ -391,7 +391,7 @@ def test_mock_unknown_entry_late_fill_is_protected_without_resend():
     assert not [t for t in threading.enumerate() if t.name.startswith("v3-l3-late") and t.is_alive()]
 
 
-def test_mock_db_claim_failure_row_is_created_on_first_save():
+def test_mock_db_claim_failure_does_not_block_independent_entries():
     store = MemoryStore()
     calls = {"n": 0}
     real = store.claim_execution
@@ -403,9 +403,16 @@ def test_mock_db_claim_failure_row_is_created_on_first_save():
         return real(row)
     store.claim_execution = flaky
     _, store, client, *_rest, executor = build(store=store)
-    r = executor.execute(sig())
-    assert r["stage"] == "protected"
-    assert store.executions[r["event_id"]]["client_order_id"] == r["client_order_id"]
+    first = executor.execute(sig())
+    assert first["stage"] == "protected"
+    assert len(client.entry_posts) == 1
+    assert store.executions[first["event_id"]]["client_order_id"] == first["client_order_id"]
+    # Dedupe still applies to the same event, not other signals.
+    assert executor.execute(sig())["stage"] == "duplicate_skipped"
+    later = executor.execute(sig(combo=7))
+    assert later["stage"] == "protected"
+    assert len(client.entry_posts) == 2
+    assert store.executions[later["event_id"]]["client_order_id"] == later["client_order_id"]
 
 
 def test_mock_hourly_projection_attributes_triggered_child_orders():
