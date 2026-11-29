@@ -80,6 +80,19 @@ def load_snapshot(engine) -> dict:
         candle_rows = _rows(conn, f"""
             SELECT symbol, MAX(close_time) AS last_close_ms
             FROM {SCHEMA}.candles WHERE timeframe = '15m' GROUP BY symbol""")
+        try:
+            guard_orders = _rows(conn, f"""
+                SELECT signal_id, strategy_key, symbol, combo_name, side,
+                       guard_mode, execution_mode, guard_decision, decision_reason,
+                       limit_price, requested_qty, filled_qty, protected_qty,
+                       actual_entry, order_status, fill_status, protection_status,
+                       (EXTRACT(EPOCH FROM signal_time) * 1000)::bigint AS signal_ms,
+                       expire_time_ms
+                FROM {SCHEMA}.execution_guard_orders
+                ORDER BY id DESC LIMIT 200""")
+        except Exception:
+            # Backward-compatible before migration runs in older DB instances.
+            guard_orders = []
     return {
         "now_ms": now_ms,
         "orders": orders,
@@ -88,4 +101,5 @@ def load_snapshot(engine) -> dict:
         "signals": signals,
         "errors": errors,
         "candle_last_close": {str(r["symbol"]): int(r["last_close_ms"]) for r in candle_rows},
+        "guard_orders": guard_orders,
     }

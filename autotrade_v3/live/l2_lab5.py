@@ -19,7 +19,12 @@ import pandas as pd
 from .l2_resampler import TimeframeCloseGate
 from .l2_tv21 import TV21_CONFIG_MAP, TV21_CONFIG_MAP_V2_1, TV21ComboConfig, generate_tv21_signals_from_m15
 from .l3_execution import V3Signal
-from .strategy_registry import StrategyRegistry, default_window_bars_for
+from .strategy_registry import (
+    REGISTRY_PLUS43_GUARD17,
+    REGISTRY_PLUS43_V2_1,
+    StrategyRegistry,
+    default_window_bars_for,
+)
 
 M15_MS = 900_000
 BTC = "BTC-USDT"
@@ -67,7 +72,8 @@ class Lab5Engine:
 
         self.tv21_configs: dict[tuple[str, int], TV21ComboConfig] = {}
         for spec in tv21_specs:
-            cfg = (TV21_CONFIG_MAP_V2_1 if registry.version.startswith("V3_LIVE_44_PLUS43_V2_1_TP_V1") else TV21_CONFIG_MAP).get(spec.token)
+            use_v21_tv = registry.version.startswith((REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17))
+            cfg = (TV21_CONFIG_MAP_V2_1 if use_v21_tv else TV21_CONFIG_MAP).get(spec.token)
             if cfg is None or cfg.symbol != spec.symbol or cfg.combo_id != int(spec.combo_id):
                 raise ValueError(f"{registry.version}: unknown TV21 combo {spec.symbol}/{spec.combo_id}")
             self.tv21_configs[(cfg.symbol, cfg.combo_id)] = cfg

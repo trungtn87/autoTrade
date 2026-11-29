@@ -28,7 +28,24 @@ EXECUTION_COLUMNS = (
     "tp_status", "trailing_order_id", "trailing_activation_price", "trailing_callback_rate", "trailing_qty",
     "trailing_status", "protection_status", "stage", "error", "raw_entry", "raw_protection",
 )
-JSON_COLUMNS = {"raw_entry", "raw_protection", "l4_evidence", "details", "raw"}
+JSON_COLUMNS = {"raw_entry", "raw_protection", "l4_evidence", "details", "raw", "fomo_features", "raw_state"}
+
+GUARD_ACTIVE_STATUSES = (
+    "CREATED",
+    "SUBMITTED",
+    "WAIT_CONFIRM",
+    "PENDING_LIMIT",
+    "PARTIALLY_FILLED",
+    "CANCEL_REQUESTED",
+    "RECONCILIATION_REQUIRED",
+)
+GUARD_UPDATE_COLUMNS = (
+    "execution_mode", "fomo_features", "guard_decision", "decision_reason", "confirmation_time",
+    "limit_price", "invalidation_price", "expire_time", "expire_time_ms", "exchange_order_id",
+    "client_order_id", "requested_qty", "filled_qty", "protected_qty", "actual_entry",
+    "order_status", "fill_status", "protection_status", "execution_latency_ms",
+    "actual_trading_fee", "tp_pct", "sl_pct", "raw_state",
+)
 
 
 def _pg_connect(url: str):
@@ -134,6 +151,7 @@ class MemoryStore:
         self.results: dict[str, dict] = {}
         self.finances: dict[int, dict] = {}
         self.control_logs: list[dict] = []
+        self.guard_orders: dict[str, dict] = {}
         self.fail: set[str] = set()   # names of methods that should raise (fault injection)
         self._next = 1
 
@@ -251,6 +269,51 @@ class MemoryStore:
         self._maybe_fail("upsert_finance")
         with self._lock:
             self.finances[row["execution_order_id"]] = clean(row)
+
+    def upsert_guard_order(self, row: dict) -> None:
+        self._maybe_fail("upsert_guard_order")
+        with self._lock:
+            sid = str(row["signal_id"])
+            now_iso = datetime.now(timezone.utc).isoformat()
+            prev = self.guard_orders.get(sid)
+            merged = dict(prev) if prev else {"created_at": now_iso}
+            merged.update(clean(row))
+            merged["updated_at"] = now_iso
+            self.guard_orders[sid] = merged
+
+    def update_guard_order(self, signal_id: str, fields: dict) -> None:
+        self._maybe_fail("update_guard_order")
+        with self._lock:
+            row = self.guard_orders.get(str(signal_id))
+            if row is None:
+                return
+            row.update(clean({k: v for k, v in fields.items() if k in GUARD_UPDATE_COLUMNS}))
+            row["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+    def get_guard_order(self, signal_id: str) -> dict | None:
+        self._maybe_fail("get_guard_order")
+        with self._lock:
+            row = self.guard_orders.get(str(signal_id))
+            return dict(row) if row is not None else None
+
+    def load_active_guard_orders(self) -> list[dict]:
+        self._maybe_fail("load_active_guard_orders")
+        with self._lock:
+            return [
+                dict(r)
+                for r in self.guard_orders.values()
+                if str(r.get("order_status") or "") in GUARD_ACTIVE_STATUSES
+            ]
+
+    def list_guard_orders(self, limit: int = 200) -> list[dict]:
+        self._maybe_fail("list_guard_orders")
+        with self._lock:
+            rows = sorted(
+                self.guard_orders.values(),
+                key=lambda r: int(r.get("signal_close_ms") or 0),
+                reverse=True,
+            )
+            return [dict(r) for r in rows[:limit]]
 
 
 class PostgresStore:
@@ -391,6 +454,52 @@ class PostgresStore:
             f" VALUES (%s,%s,{','.join(['%s'] * len(keys))},%s::jsonb) ON CONFLICT (execution_order_id) DO UPDATE SET "
             + ", ".join(f"{k}=excluded.{k}" for k in keys) + ", raw=excluded.raw, updated_at=now()",
             (row["execution_order_id"], row["event_id"], *[row.get(k) for k in keys], dumps(row.get("raw") or {})))
+
+    def upsert_guard_order(self, row: dict) -> None:
+        cols = (
+            "signal_id", "strategy_key", "strategy_version", "registry_hash", "symbol", "combo_id",
+            "combo_name", "timeframe", "side", "guard_mode", "execution_mode", "signal_time",
+            "signal_close_ms", "fomo_features", "guard_decision", "decision_reason", "confirmation_time",
+            "limit_price", "invalidation_price", "expire_time", "expire_time_ms", "exchange_order_id",
+            "client_order_id", "requested_qty", "filled_qty", "protected_qty", "actual_entry",
+            "order_status", "fill_status", "protection_status", "execution_latency_ms",
+            "actual_trading_fee", "tp_pct", "sl_pct", "raw_state",
+        )
+        placeholders = ",".join(("%s::jsonb" if c in JSON_COLUMNS else "%s") for c in cols)
+        updates = ",".join(f"{c}=excluded.{c}" for c in cols if c != "signal_id")
+        vals = [dumps(row.get(c) or {}) if c in JSON_COLUMNS else row.get(c) for c in cols]
+        self._exec(
+            f"INSERT INTO {SCHEMA}.execution_guard_orders({','.join(cols)}) VALUES ({placeholders})"
+            f" ON CONFLICT (signal_id) DO UPDATE SET {updates}, updated_at=now()",
+            tuple(vals),
+        )
+
+    def update_guard_order(self, signal_id: str, fields: dict) -> None:
+        cols = [k for k in fields if k in GUARD_UPDATE_COLUMNS]
+        if not cols:
+            return
+        values = [dumps(fields[k] or {}) if k in JSON_COLUMNS else fields[k] for k in cols]
+        sets = ", ".join(f"{k}=%s" + ("::jsonb" if k in JSON_COLUMNS else "") for k in cols)
+        self._exec(f"UPDATE {SCHEMA}.execution_guard_orders SET {sets}, updated_at=now() WHERE signal_id=%s",
+                   (*values, signal_id))
+
+    def get_guard_order(self, signal_id: str) -> dict | None:
+        rows = self._exec(
+            f"SELECT * FROM {SCHEMA}.execution_guard_orders WHERE signal_id=%s",
+            (signal_id,), fetch="all") or []
+        return rows[0] if rows else None
+
+    def load_active_guard_orders(self) -> list[dict]:
+        placeholders = ",".join(["%s"] * len(GUARD_ACTIVE_STATUSES))
+        return self._exec(
+            f"SELECT * FROM {SCHEMA}.execution_guard_orders WHERE order_status IN ({placeholders})"
+            " ORDER BY signal_close_ms ASC",
+            GUARD_ACTIVE_STATUSES, fetch="all") or []
+
+    def list_guard_orders(self, limit: int = 200) -> list[dict]:
+        return self._exec(
+            f"SELECT * FROM {SCHEMA}.execution_guard_orders ORDER BY id DESC LIMIT %s",
+            (int(limit),), fetch="all") or []
 
 
 def make_store(database_url: str):

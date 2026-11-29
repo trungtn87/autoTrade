@@ -78,8 +78,9 @@ class _SpyLabStrategy:
 
 
 def test_plus44_registry_has_44_combos_stable_hash_and_no_token_collisions() -> None:
-    # Original PLUS44 registry stays intact (rollback target) and matches the unmodified TV21_CONFIGS.
-    assert DEFAULT_REGISTRY == REGISTRY_PLUS43_V2_1
+    # Original PLUS44 and V2_1 registries stay intact (rollback targets); default is GUARD17.
+    assert DEFAULT_REGISTRY != REGISTRY_PLUS44_44
+    assert REGISTRY_PLUS43_V2_1 in KNOWN_REGISTRIES
     assert REGISTRY_PLUS44_44 in KNOWN_REGISTRIES
     assert REGISTRY_LAB11_23 in KNOWN_REGISTRIES
 

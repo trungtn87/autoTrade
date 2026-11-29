@@ -136,6 +136,44 @@ class V3BingXClient(LegacyStyleBingXClient):
     def place_order(self, params: dict) -> dict:
         return self._signed_request("POST", self.ORDER_PATH, dict(params))
 
+    def place_limit_entry(
+        self,
+        symbol: str,
+        side: str,
+        qty: float,
+        price: float,
+        leverage: int,
+        client_order_id: str | None = None,
+    ) -> dict:
+        """Submit GTC passive LIMIT entry rounded conservatively to exchange contract tick."""
+        from autotrade_v3.execution_guard import round_limit_price_to_tick
+
+        tick_size: float | None = None
+        try:
+            rules = self.get_contract_rules(symbol)
+            if isinstance(rules, dict) and rules.get("pricePrecision") is not None:
+                prec = int(rules["pricePrecision"])
+                if prec >= 0:
+                    tick_size = 10.0 ** (-prec)
+        except Exception:
+            tick_size = None
+
+        limit_px = round_limit_price_to_tick(float(price), symbol, side, tick_size=tick_size)
+        side_u = side.upper()
+        params = {
+            "symbol": symbol,
+            "side": side_u,
+            "quantity": self.fmt_qty(float(qty)),
+            "price": self.fmt_price(limit_px),
+            "leverage": str(int(leverage)),
+            "type": "LIMIT",
+            "timeInForce": "GTC",
+            "positionSide": "LONG" if side_u == "BUY" else "SHORT",
+        }
+        if client_order_id:
+            params["clientOrderId"] = str(client_order_id)
+        return self._signed_request("POST", self.ORDER_PATH, params)
+
     def amend_order(self, symbol: str, *, order_id: str, quantity: str) -> dict:
         """BingX in-place quantity-only amendment (exact STOP_MARKET support unverified).
 

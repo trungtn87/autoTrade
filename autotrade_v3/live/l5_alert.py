@@ -377,6 +377,37 @@ class L5Alert:
     def signal(self, sig: dict) -> None:
         self._submit(self.channel_for_symbol(sig["symbol"]), (signal_embed(sig) if self._use_embeds else signal_message(sig)), kind="signal", ref=sig["event_id"])
 
+    def guard_event(self, kind: str, row: dict) -> None:
+        """Concise, deduplicated Execution Guard lifecycle alert (no extra funding/fee/slippage lines)."""
+        symbol = str(row.get("symbol") or "")
+        combo = str(row.get("combo") or row.get("combo_name") or "?")
+        side = str(row.get("side") or "?")
+        mode = str(row.get("guard_mode") or "M0")
+        reason = str(row.get("reason") or "")
+        ref = f"{kind}:{row.get('signal_id') or row.get('event_id') or ''}:{row.get('filled_qty') or ''}"
+        labels = {
+            "guard_veto": ("🛡️ GUARD VETO", GREY),
+            "guard_cooldown": ("⏳ GUARD COOLDOWN", BLUE),
+            "guard_limit_submitted": ("📌 GUARD LIMIT", BLUE),
+            "guard_limit_terminal": ("🧹 GUARD LIMIT ĐÓNG", YELLOW),
+            "guard_partial_fill": ("⚡ GUARD KHỚP MỘT PHẦN", GREEN),
+            "guard_protection_error": ("🚨 GUARD LỖI BẢO VỆ", RED),
+        }
+        title_pfx, color = labels.get(kind, (f"GUARD {kind.upper()}", GREY))
+        channel = "ERROR" if kind == "guard_protection_error" else self.channel_for_symbol(symbol)
+        detail = f"{_symbol_label(symbol)} · {combo} · {side} · {mode}"
+        extra_parts = [p for p in (
+            (f"Giá limit: {_fmt_price(row.get('limit_price'))}" if row.get("limit_price") else ""),
+            (f"Khớp: {_fmt(row.get('filled_qty'))} @ {_fmt_price(row.get('actual_entry'))}" if row.get("filled_qty") else ""),
+            (f"Lý do: {reason}" if reason else ""),
+        ) if p]
+        desc = " · ".join(extra_parts)
+        if self._use_embeds:
+            msg: str | dict = _embed(f"{title_pfx} | {detail}", color, [], description=desc, footer=_footer(row.get("time_ms")))
+        else:
+            msg = f"{title_pfx} | {detail}" + (f" | {desc}" if desc else "")
+        self._submit(channel, msg, kind=f"guard_{kind}", ref=ref)
+
     def trade_success(self, row: dict) -> None:
         # Capture confirmation when L3 calls L5, never when HTTP sends/retries.
         if not row.get("confirmed_at_ms"):

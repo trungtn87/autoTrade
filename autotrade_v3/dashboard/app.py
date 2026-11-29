@@ -165,7 +165,8 @@ def api_dashboard_v2_shape(request: Request, days: str = "all"):
         full = build_payload(orders=snapshot["orders"], results=snapshot["results"],
                              finances=snapshot["finances"], signals=snapshot["signals"],
                              errors=snapshot["errors"], candle_last_close=snapshot["candle_last_close"],
-                             now_ms=snapshot["now_ms"], days=window_days, public=False)
+                             now_ms=snapshot["now_ms"], days=window_days, public=False,
+                             guard_orders=snapshot.get("guard_orders"))
         return _no_cache(JSONResponse(to_legacy(full, snapshot["candle_last_close"])))
     except Exception:
         return _no_cache(JSONResponse({"error": "Không đọc được dữ liệu. Kiểm tra engine/database."}, status_code=503))
@@ -184,7 +185,7 @@ def api_dashboard(request: Request, symbol: str = "", combo: str = "", days: str
                              finances=snapshot["finances"], signals=snapshot["signals"],
                              errors=snapshot["errors"], candle_last_close=snapshot["candle_last_close"],
                              now_ms=snapshot["now_ms"], symbol=symbol, combo=combo, days=window_days,
-                             public=_public_readonly())
+                             public=_public_readonly(), guard_orders=snapshot.get("guard_orders"))
         return _no_cache(JSONResponse(data))
     except Exception:
         # Never leak database URLs, credentials or raw rows in error responses.
