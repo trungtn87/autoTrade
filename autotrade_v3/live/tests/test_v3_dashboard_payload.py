@@ -137,3 +137,38 @@ def test_execution_guard_dashboard_mode_matches_engine_configuration(monkeypatch
     assert _build()["execution_guard"]["mode"] == "live"
     monkeypatch.setenv("V3_EXECUTION_GUARD_ENABLED", "false")
     assert _build()["execution_guard"]["mode"] == "off"
+
+
+def test_dashboard_serializes_real_postgres_numeric_guard_rows() -> None:
+    from decimal import Decimal
+
+    from fastapi.responses import JSONResponse
+
+    from autotrade_v3.dashboard.legacy_view import to_legacy
+
+    guard = {
+        "signal_id": "TEST", "symbol": "BTC-USDT", "combo_name": "TIER",
+        "guard_mode": "M3", "execution_mode": "live", "order_status": "CANCELLED",
+        "decision_reason": "TIMEOUT_CONFIRMED_NOT_FOUND", "signal_ms": NOW - 1000,
+        "limit_price": Decimal("58720.4"), "requested_qty": Decimal("0.0017"),
+        "filled_qty": Decimal("0"), "protected_qty": Decimal("0"), "actual_entry": None,
+    }
+    signal = {
+        "event_id": "TEST", "symbol": "BTC-USDT", "combo": "TIER", "side": "BUY",
+        "signal_ms": NOW - 1000, "entry": Decimal("59000.1"),
+        "tp": Decimal("59500.2"), "sl": Decimal("58500.3"),
+    }
+    for public in (True, False):
+        payload = _build(guard_orders=[guard], signals=[signal], public=public)
+        assert JSONResponse(payload).status_code == 200
+        assert JSONResponse(to_legacy(payload, {})).status_code == 200
+        recent = payload["execution_guard"]["recent"][0]
+        assert recent["limit_price"] == 58720.4
+        assert recent["filled_qty"] == 0.0
+        assert payload["execution_guard"]["counts"]["live"] == 1
+        assert payload["signals"][0]["entry"] == 59000.1
+        if public:
+            assert "signal_id" not in recent
+        else:
+            assert recent["signal_id"] == "TEST"
+            assert recent["actual_entry"] is None
