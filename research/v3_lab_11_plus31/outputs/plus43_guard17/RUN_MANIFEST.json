@@ -1,0 +1,20 @@
+{
+  "version": "PLUS43_GUARD17_V1",
+  "live_registry_version": "V3_LIVE_44_PLUS43_GUARD17_V1",
+  "generated_utc": "2026-11-29T00:42:55Z",
+  "git_head": "5d7231fe63f31b9817e223c4da40fa9b2b8afabe",
+  "parent_phase3_commit": "d5d65be6ce1b481df9ae15f84766a8709ac3d643",
+  "dataset_manifest_hash": "a18fc2e1bf5985945fee6609847cce753cd319da74415dc23d4f4bae231487be",
+  "cost_profile_hash": "afbd14fb9c30c1df3a441dcfe7595dd31b9b605bbc31c3c0eb8aa87eec91a114",
+  "registry_hash": "0a4707f24944bdeabba0361d6acd530aad5c9a97e74474b63eef49712c917fee",
+  "artifact_sha256": {
+    "GUARD17_REGISTRY.csv": "0a49e30923d2156a36a0ea41aa4d937493cf1039ff48b8430e79396ea6f12dc0",
+    "PORTFOLIO_SUMMARY_GUARD17.csv": "4655d4f1c34e3697ec193c877271e91b830ffd45b0fb2ebdda39ed5b9d4da663",
+    "PER_COMBO_GUARD17.csv": "8b60f1d5d5866ec5063069ff79a917a16f04f81b30b899ff14261fe6b2d185bf",
+    "BUY_SELL_GUARD17.csv": "5fefea32b81e161cf21a2c448deade9dd74572881127534fd5a4a9ce3083dbc1",
+    "YEARLY_GUARD17.csv": "201b021798d29d0f969e061b8ecc1e46436ce4d4b2089e1b1bbc561282f07d52",
+    "DAILY_EQUITY_GUARD17.csv": "31dac4c2415ffff3f34fa57352249724af3b4dee268b65ca5013c9a7593c9437",
+    "TRADE_LOGS_PORTFOLIO_GUARD17_BASE.csv": "97077d334705c7140191d9f94f51df1c0ca87be8b7549a8a27f3c9f7e3f649ee",
+    "TRADE_LOGS_PORTFOLIO_GUARD17_STRESS.csv": "814a2f353ae98ecacf6664cc55a0dbea38bf34d01e5ab25f69ffbae4e442883d"
+  }
+}

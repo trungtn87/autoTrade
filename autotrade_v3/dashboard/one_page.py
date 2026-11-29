@@ -18,6 +18,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from autotrade_v3.dashboard import all_signals
+from autotrade_v3.dashboard import guard17_view
 from autotrade_v3.dashboard import plus44_source
 from autotrade_v3.dashboard.sync_runner import evaluate_sync_freshness, read_sync_state, trigger_manual_sync
 from autotrade_v3.dashboard.ui_shared import inject_research_theme, style_plotly
@@ -710,10 +711,23 @@ def _render_drawer(combo_row: dict[str, Any], rec: dict[str, Any], profile: str)
 
 
 def render_one_page_terminal() -> None:
-    """Render the single-page NinLab Terminal Lab Dashboard."""
+    """Render the single-page NinLab Terminal Lab Dashboard (GUARD17 default + V2.1 TP reference)."""
     inject_research_theme()
     _render_css()
 
+    tab_g17, tab_prev = st.tabs([
+        "PLUS43_GUARD17_V1 (Chính thức)",
+        "PLUS43_V2_1_TP (Phiên bản LAB trước & Đối soát 17a)",
+    ])
+    with tab_g17:
+        guard17_view.render_guard17_dashboard()
+
+    with tab_prev:
+        _render_legacy_plus43_terminal()
+
+
+def _render_legacy_plus43_terminal() -> None:
+    """Render PLUS44 / PLUS43_V2_1_TP_ONLY ALL_SIGNALS_PORTFOLIO & 17a reconcile."""
     # PLUS44 ALL_SIGNALS_PORTFOLIO (BASE & STRESS) is the canonical Lab source.
     runs = plus44_source.list_runs()
     if not runs:
