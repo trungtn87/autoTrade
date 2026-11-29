@@ -320,12 +320,18 @@ class L3LimitLifecycle:
         t_submit = int(self.clock_ms())
         try:
             # This write is deliberately strict, unlike post-fill bookkeeping.
-            self.store.update_guard_order(sig.event_id, {"order_status": "SUBMITTED"})
+            if not self.store.mark_guard_submitted(sig.event_id):
+                return {"signal_id": sig.event_id, "order_status": "NOT_CLAIMED"}
         except Exception as exc:
             self.control.report("L3", "limit_submit_db", f"Limit blocked before POST: {type(exc).__name__}",
                                 symbol=sig.symbol, event_id=sig.event_id)
             return {"signal_id": sig.event_id, "order_status": "CREATED"}
         self._remember(sig.event_id, {"order_status": "SUBMITTED"})
+        row = self._get_row(sig.event_id) or {}
+        expiry = int(row.get("expire_time_ms") or 0)
+        if self._stop_event.is_set() or (expiry and self.clock_ms() >= expiry):
+            self._store_update(sig.event_id, {"order_status": "EXPIRED"}, symbol=sig.symbol)
+            return {"signal_id": sig.event_id, "order_status": "EXPIRED"}
         try:
             payload = self.client.place_limit_entry(
                 sig.symbol, sig.side.upper(), qty, limit_px, self.settings.leverage, client_order_id=coid
@@ -412,7 +418,14 @@ class L3LimitLifecycle:
         fill_steps = int(raw_state.get("fill_steps") or 0)
         prot_status = str(row.get("protection_status") or "NONE")
 
-        if delta_dec > Decimal("0") and ev.avg_price > 0 and self.executor is not None:
+        if delta_dec > Decimal("0") and (ev.avg_price <= 0 or self.executor is None):
+            self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED",
+                                          "filled_qty": float(filled_dec)}, symbol=symbol)
+            self.control.report("L3", "limit_fill_evidence_missing",
+                                "Positive fill without usable price/executor; protection not confirmed",
+                                symbol=symbol, event_id=signal_id)
+            return {"signal_id": signal_id, "order_status": "RECONCILIATION_REQUIRED"}
+        if delta_dec > Decimal("0") and self.executor is not None:
             delta_str = _fmt_qty_dec(delta_dec)
             raw_entry = {"guard_limit": True, "confirm": ev.as_dict(), "strategy": sig.identity()}
             prot_res = self.executor.protect_limit_fill(
