@@ -152,6 +152,33 @@ with TemporaryDirectory(prefix="v3-pg-") as tmp:
         assert len(store.load_active_guard_orders()) == 1
         store.update_guard_order("SIG_G1", {"order_status": "FILLED", "filled_qty": 0.001, "protected_qty": 0.001, "fill_status": "FILLED", "protection_status": "CONFIRMED"})
         assert len(store.load_active_guard_orders()) == 0
+        # Exercise the real Guard recovery error path against real PostgreSQL.
+        # Inject only the load failure; ControlLog and its database write are real.
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from autotrade_v3.live.l3_guard import ExecutionGuardLive
+        from autotrade_v3.live.l4_control import L4Reader
+
+        control = ControlLog(store)
+        guard = ExecutionGuardLive(
+            settings=SimpleNamespace(execution_guard_mode="shadow"),
+            registry=None, executor=None, client=None, store=store,
+            reader=L4Reader(None, store, control), control=control,
+        )
+        assert guard.recover_pending() == []
+        with patch.object(store, "load_active_guard_orders", side_effect=RuntimeError("guard recovery test")):
+            assert guard.recover_pending() == []
+        assert control.db_failures == 0
+        assert control.recent[-1]["id"] is not None
+        with psycopg.connect(uri) as con:
+            record = con.execute(
+                "select layer, step, message from autotrade_v3.control_logs where id=%s",
+                (control.recent[-1]["id"],),
+            ).fetchone()
+            assert record is not None and record[:2] == ("L3", "guard_recover_load")
+            assert "guard recovery test" in record[2]
+        print("PASS: Guard recovery error persists as L3 in real PostgreSQL")
+
         print("PASS: V3 migration (7 tables, idempotent, legacy untouched) + PostgresStore on isolated PostgreSQL",
               "")
     finally:
