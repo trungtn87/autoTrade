@@ -176,9 +176,8 @@ class L3Executor:
         try:
             claim = self.store.claim_execution({**out, "event_id": sig.event_id})
         except Exception as exc:
-            claim = CLAIMED  # DB failure must not block trading; in-process claim still applies
-            self._pending_claims[sig.event_id] = {**out, "event_id": sig.event_id}
-            self._report(sig, "db_claim", f"Không ghi được execution_orders trước khi gửi Entry (vẫn gửi Entry): {exc}")
+            self._report(sig, "db_claim", f"Không ghi được execution_orders trước khi gửi Entry; KHÔNG gửi Entry: {exc}")
+            return {**out, "stage": "entry_db_blocked"}
         if claim == EXISTS:
             self._report(sig, "dedupe", "execution_orders đã có event/clientOrderId này; không gửi Entry lần 2",
                          code="DUPLICATE_EVENT", details={"client_order_id": coid})
@@ -285,10 +284,16 @@ class L3Executor:
             "entry_status": evidence.status,
         }
         try:
-            self.store.claim_execution({**out, "event_id": tranche_event_id})
+            claim = self.store.claim_execution({**out, "event_id": tranche_event_id})
         except Exception as exc:
+            claim = None
             self._pending_claims[tranche_event_id] = {**out, "event_id": tranche_event_id}
             self._report(tranche_sig, "db_claim", f"Không ghi được execution_orders cho lệnh Limit (vẫn bảo vệ): {exc}")
+
+        if claim == EXISTS:
+            # A prior process may have submitted protection before its Guard
+            # state was saved. Do not blindly POST another SL, TP or close.
+            return self._recover_limit_protection(tranche_sig, cfg, evidence, out, delta_qty)
 
         tranche_order = {**evidence.order, "executedQty": str(delta_qty)}
         tranche_ev = OrderEvidence(
@@ -304,6 +309,28 @@ class L3Executor:
         self.results.append(clean(res))
         del self.results[:-200]
         return res
+
+    def _recover_limit_protection(self, sig: V3Signal, cfg, evidence: OrderEvidence,
+                                  out: dict[str, Any], delta_qty: str) -> dict[str, Any]:
+        """Read exact deterministic protection IDs; never repost ambiguous legs."""
+        side = sig.side.upper()
+        opposite = "SELL" if side == "BUY" else "BUY"
+        position_side = "LONG" if side == "BUY" else "SHORT"
+        tp, sl = hard_tp_sl(evidence.avg_price, 1 if side == "BUY" else -1, cfg)
+        protection: dict[str, Any] = {}
+        for kind, trigger in (("sl", sl), ("tp", tp)):
+            ev = self.reader.confirm_order(sig.symbol, client_order_id=client_order_id(sig.event_id, kind))
+            params = {"side": opposite, "positionSide": position_side, "stopPrice": self.client.fmt_price(trigger)}
+            exact = ev.status in ACTIVE and not self._mismatch(kind, ev.order, {}, params, trigger, delta_qty, None)
+            # Do not accept absent quantity evidence as a match.
+            exact = exact and _dec(ev.order.get("origQty") or ev.order.get("quantity")) == _dec(delta_qty)
+            protection[kind] = {"status": "confirmed" if exact else "unknown", "order_id": ev.order_id,
+                                "evidence": ev.as_dict()}
+        if all(p["status"] == "confirmed" for p in protection.values()):
+            return {**out, "stage": "protected", "protection": protection}
+        self._report(sig, "limit_protection_recovery", "Existing tranche protection requires exact-ID reconciliation; no repeat POST",
+                     code="LIMIT_PROTECTION_UNKNOWN", details=protection)
+        return {**out, "stage": "protection_reconciliation_required", "protection": protection}
 
     # ------------------------------------------------------------------
     def _start_late_verify(self, sig, cfg, out, entry_order_id, raw_entry) -> None:
