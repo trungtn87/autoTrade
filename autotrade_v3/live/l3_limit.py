@@ -454,7 +454,7 @@ class L3LimitLifecycle:
         proven = bool(result.get("persisted")) and (stage == "protected" or closed)
         terminal = "FILLED" if ev.status == FILLED else ("EXPIRED" if ev.status == "EXPIRED" else "CANCELLED")
         status = terminal if proven else "RECONCILIATION_REQUIRED"
-        if not proven:
+        if stage != "protected" or not proven:
             with self._lock:
                 self._halted_strategies.add(skey)
         self._store_update(signal_id, {"order_status": status, "filled_qty": float(filled),
