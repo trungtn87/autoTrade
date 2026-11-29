@@ -376,8 +376,9 @@ class PostgresStore:
         return CLAIMED if got else EXISTS
 
     def get_execution(self, event_id: str) -> dict | None:
-        return self._exec(f"SELECT * FROM {SCHEMA}.execution_orders WHERE event_id=%s",
-                          (event_id,), fetch="one")
+        rows = self._exec(f"SELECT * FROM {SCHEMA}.execution_orders WHERE event_id=%s",
+                          (event_id,), fetch="all") or []
+        return rows[0] if rows else None
 
     def update_execution(self, event_id: str, fields: dict) -> None:
         cols = [k for k in fields if k in EXECUTION_COLUMNS]
