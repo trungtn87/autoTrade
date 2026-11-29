@@ -121,7 +121,7 @@ def test_default_settings_never_enable_live_sl_amend(monkeypatch):
     from autotrade_v3.live.config import V3Settings
 
     monkeypatch.delenv("V3_SL_RESIZE_MODE", raising=False)
-    assert V3Settings().sl_resize_mode == "shadow"
+    assert V3Settings().sl_resize_mode == "off"
 
 
 def test_eth_c13_c15_trailing_then_resized_sl_cannot_overclose_combo():
