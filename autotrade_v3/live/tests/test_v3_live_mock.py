@@ -391,7 +391,7 @@ def test_mock_unknown_entry_late_fill_is_protected_without_resend():
     assert not [t for t in threading.enumerate() if t.name.startswith("v3-l3-late") and t.is_alive()]
 
 
-def test_mock_db_claim_failure_blocks_entry_but_next_independent_signal_can_trade():
+def test_mock_db_claim_failure_does_not_block_independent_entries():
     store = MemoryStore()
     calls = {"n": 0}
     real = store.claim_execution
@@ -403,15 +403,15 @@ def test_mock_db_claim_failure_blocks_entry_but_next_independent_signal_can_trad
         return real(row)
     store.claim_execution = flaky
     _, store, client, *_rest, executor = build(store=store)
-    blocked = executor.execute(sig())
-    assert blocked["stage"] == "entry_db_blocked"
-    assert blocked["event_id"] not in store.executions
-    assert not client.entry_posts
-    assert not client.order_posts
-    # The failed signal is not replayed when the database returns.
+    first = executor.execute(sig())
+    assert first["stage"] == "protected"
+    assert len(client.entry_posts) == 1
+    assert store.executions[first["event_id"]]["client_order_id"] == first["client_order_id"]
+    # Dedupe still applies to the same event, not other signals.
+    assert executor.execute(sig())["stage"] == "duplicate_skipped"
     later = executor.execute(sig(combo=7))
     assert later["stage"] == "protected"
-    assert len(client.entry_posts) == 1
+    assert len(client.entry_posts) == 2
     assert store.executions[later["event_id"]]["client_order_id"] == later["client_order_id"]
 
 
