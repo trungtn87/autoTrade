@@ -23,6 +23,7 @@ from .l4_sl_resize import SLResizePoller
 from .l4_control import ControlLog, HourlySync, L4Reader
 from .l5_alert import L5Alert
 from .sanitize import clean
+from .schema_gate import check_startup_schema
 from .store import CandleStore, make_store
 from .transport import V3BingXClient
 
@@ -110,7 +111,7 @@ class Runtime:
             try:
                 self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
             except Exception as exc:
-                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
+                self.control.report("L3", "guard_on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def on_recovered(self, symbol: str, snapshot) -> None:
@@ -127,7 +128,7 @@ class Runtime:
             try:
                 self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
             except Exception as exc:
-                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
+                self.control.report("L3", "guard_on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def _run_strategy(self, symbol: str, snapshot) -> None:
@@ -202,7 +203,7 @@ class Runtime:
             try:
                 self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
             except Exception as exc:
-                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
+                self.control.report("L3", "guard_on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def on_backfilled(self, symbol: str) -> None:
@@ -274,7 +275,7 @@ class Runtime:
                 try:
                     self.guard.recover_pending()
                 except Exception as exc:
-                    self.control.report("L3_GUARD", "recover_startup", f"Lỗi khôi phục Execution Guard lúc khởi động: {exc}")
+                    self.control.report("L3", "guard_recover_startup", f"Lỗi khôi phục Execution Guard lúc khởi động: {exc}")
             self.hourly.start()
             if s.execution_enabled:
                 self.sl_resize_poll.start()
@@ -355,6 +356,8 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         r = rt()
+        if runtime is None:
+            check_startup_schema(r.settings.database_url, r.settings.execution_enabled)
         r.start()
         try:
             yield
