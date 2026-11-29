@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import threading
-import time
 from decimal import Decimal
 from typing import Any
 
@@ -205,7 +204,6 @@ class L3LimitLifecycle:
                         and sid not in self._dirty and sid not in self._submitting
                         and sid not in self._workers):
                     self._rows.pop(sid, None)
-                    self._locks.pop(sid, None)
 
     def _poll_order(self, sid: str) -> None:
         try:
@@ -252,6 +250,8 @@ class L3LimitLifecycle:
         if self._stop_event.is_set() or self.executor is None or self.is_halted(skey):
             return None
         assert init.limit_price is not None and init.expire_time_ms is not None
+        if self.store.get_guard_order(sig.event_id) is not None:
+            return None
         if self._has_active_strategy_order(skey, exclude_signal_id=sig.event_id):
             self._store_upsert({
                 "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
@@ -373,6 +373,8 @@ class L3LimitLifecycle:
         row = self._get_row(signal_id)
         if row is None:
             return {"signal_id": signal_id, "status": "NOT_IN_STORE"}
+        if row.get("order_status") in M3_TERMINAL_STATES:
+            return {"signal_id": signal_id, "order_status": row["order_status"]}
         symbol = str(row["symbol"])
         coid = row.get("client_order_id")
         ex_oid = row.get("exchange_order_id")
