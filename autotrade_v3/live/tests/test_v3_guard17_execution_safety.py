@@ -8,7 +8,7 @@ Covers all 15 execution safety scenarios required before LIVE deployment:
 - M3 PULLBACK_LIMIT tick-safe placement, full fill, partial fill immediate protection,
   incremental partial fills, TTL expiry, INV_A invalidation, duplicate blocking,
   POST timeout -> RECONCILIATION_REQUIRED, restart recovery, cancel/fill race,
-  protection failure strategy halt + peer isolation, and safe rollback.
+  protection failure isolation without strategy halt, and safe rollback.
 """
 from __future__ import annotations
 
@@ -545,14 +545,14 @@ def test_m3_duplicate_timeout_recovery_and_cancel_fill_race() -> None:
 
 
 # ------------------------------------------------------------------
-# 15. Protection failure halts failing strategy ONLY (peer isolation) + Rollback
+# 15. Protection failure does not halt subsequent independent signals + Rollback
 # ------------------------------------------------------------------
-def test_orphan_protection_halt_peer_isolation_and_safe_rollback() -> None:
+def test_orphan_protection_no_halt_peer_isolation_and_safe_rollback() -> None:
     _, reg, store, client, _, guard, _ = _make_guard_env(execution_mode="live")
     df0 = _make_m15_df(40, fomo_last_bar=True, side="BUY")
     close_ms = int(df0["close_time"].iloc[-1])
 
-    # BTC/101 fills while STOP_MARKET is rejected -> must HALT BTC-USDT/101 only
+    # BTC/101 fills while STOP_MARKET is rejected -> handle only this execution
     s_btc101 = _sig_for(reg, "BTC-USDT", 101, "BUY", close_ms=close_ms)
     t1 = guard.submit(s_btc101, candles_df=df0)
     t1.join(timeout=5)
@@ -560,12 +560,15 @@ def test_orphan_protection_halt_peer_isolation_and_safe_rollback() -> None:
     client.leg_mode["STOP_MARKET"] = "reject"
     client.simulate_limit_fill(oid1, executed_qty="0.5", avg_price=client.limit_posts[0]["price"], status="FILLED")
     guard.reconcile_order(s_btc101.event_id)
-    assert "BTC-USDT/101" in guard.status()["halted_strategies"]
     assert store.get_guard_order(s_btc101.event_id)["protection_status"] == "FAILED"
 
-    # Next signal for halted BTC-USDT/101 is ignored
+    # Next independent signal for the same strategy is not blocked.
+    client.leg_mode.clear()
     s_btc101_next = _sig_for(reg, "BTC-USDT", 101, "BUY", close_ms=close_ms + 2 * M15_MS)
-    assert guard.submit(s_btc101_next, candles_df=df0) is None
+    t_next = guard.submit(s_btc101_next, candles_df=df0)
+    assert t_next is not None
+    t_next.join(timeout=5)
+    assert store.get_guard_order(s_btc101_next.event_id)["order_status"] == "PENDING_LIMIT"
 
     # Peer ETH-USDT/101 (same combo ID on ETH!) keeps trading cleanly once SL works
     client.leg_mode.clear()
@@ -607,12 +610,12 @@ def test_limit_no_post_if_database_admission_fails(failure: str) -> None:
     assert client.entry_posts == []
 
 
-def test_market_no_post_if_db_claim_fails() -> None:
+def test_market_continues_if_db_claim_fails() -> None:
     _, reg, store, client, executor, _, _ = _make_guard_env()
     store.fail.add("claim_execution")
     result = executor.execute(_sig_for(reg, "BTC-USDT", 104))
-    assert result["stage"] == "entry_db_blocked"
-    assert client.entry_posts == []
+    assert result["stage"] == "protected"
+    assert len(client.entry_posts) == 1
 
 
 def test_limit_monitor_protects_between_candles_and_does_not_duplicate() -> None:
@@ -671,7 +674,11 @@ def test_native_limit_unknown_child_never_guesses_or_posts_duplicate_protection(
     result = guard.reconcile_order(sig.event_id)
     assert result["order_status"] == "RECONCILIATION_REQUIRED"
     assert not client.order_posts
-    assert "BTC-USDT/101" in guard.status()["halted_strategies"]
+    next_sig = _sig_for(reg, "BTC-USDT", 101, close_ms=sig.close_time + M15_MS)
+    next_thread = guard.submit(next_sig, candles_df=df)
+    assert next_thread is not None
+    next_thread.join(timeout=5)
+    assert len(client.limit_posts) == 2
 
 
 def test_guard_defaults_live_and_legacy_resize_off(monkeypatch) -> None:
