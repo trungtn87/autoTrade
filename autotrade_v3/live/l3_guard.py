@@ -212,14 +212,14 @@ class ExecutionGuardLive:
         try:
             self.store.upsert_guard_order(row)
         except Exception as exc:
-            self.control.report("L3_GUARD", "db_upsert", f"Không lưu được execution_guard_orders: {exc}",
+            self.control.report("L3", "guard_db_upsert", f"Không lưu được execution_guard_orders: {exc}",
                                 symbol=row.get("symbol"), event_id=row.get("signal_id"))
 
     def _store_update(self, signal_id: str, fields: dict[str, Any], *, symbol: str | None = None) -> None:
         try:
             self.store.update_guard_order(signal_id, fields)
         except Exception as exc:
-            self.control.report("L3_GUARD", "db_update", f"Không cập nhật được execution_guard_orders: {exc}",
+            self.control.report("L3", "guard_db_update", f"Không cập nhật được execution_guard_orders: {exc}",
                                 symbol=symbol, event_id=signal_id)
 
     def _alert_guard(self, kind: str, row: dict[str, Any]) -> None:
@@ -244,14 +244,14 @@ class ExecutionGuardLive:
 
         with self._lock:
             if skey in self._halted_strategies:
-                self.control.report("L3_GUARD", "strategy_halted",
+                self.control.report("L3", "guard_strategy_halted",
                                     f"Bỏ qua tín hiệu mới cho {skey}: chiến lược đang tạm khóa vì lỗi bảo vệ trước đó",
                                     symbol=sig.symbol, event_id=sig.event_id, error_code="GUARD_STRATEGY_HALTED")
                 return None
 
         c_df = candles_df if candles_df is not None else self._get_candles(sig.symbol)
         if c_df is None or c_df.empty:
-            self.control.report("L3_GUARD", "missing_candles",
+            self.control.report("L3", "guard_missing_candles",
                                 f"Không có nến M15 để đánh giá Guard ({skey}); fallback M0 passthrough",
                                 symbol=sig.symbol, event_id=sig.event_id)
             return self.executor.submit(sig)
@@ -439,7 +439,7 @@ class ExecutionGuardLive:
                 {"order_status": "CANCELLED", "decision_reason": f"EXCHANGE_REJECTED_{exc.code}"},
                 symbol=sig.symbol,
             )
-            self.control.report("L3_GUARD", "limit_reject", f"BingX từ chối Limit: {exc.code} {exc.message}",
+            self.control.report("L3", "guard_limit_reject", f"BingX từ chối Limit: {exc.code} {exc.message}",
                                 symbol=sig.symbol, event_id=sig.event_id, error_code=str(exc.code))
             return {"signal_id": sig.event_id, "status": "CANCELLED", "error": str(exc)}
         except Exception as exc:
@@ -449,7 +449,7 @@ class ExecutionGuardLive:
                 {"order_status": "RECONCILIATION_REQUIRED", "decision_reason": f"POST_TIMEOUT:{clean_text(exc, 120)}"},
                 symbol=sig.symbol,
             )
-            self.control.report("L3_GUARD", "limit_timeout",
+            self.control.report("L3", "guard_limit_timeout",
                                 f"POST Limit mất phản hồi ({type(exc).__name__}); giữ clientOrderId={coid} để đối soát",
                                 symbol=sig.symbol, event_id=sig.event_id, error_code="LIMIT_POST_UNKNOWN")
 
@@ -592,7 +592,7 @@ class ExecutionGuardLive:
             self.client.cancel_order(symbol, order_id=ex_oid, client_order_id=coid)
         except Exception as exc:
             # Cancel rejection/error often means the order already filled or raced — MUST reconcile!
-            self.control.report("L3_GUARD", "limit_cancel",
+            self.control.report("L3", "guard_limit_cancel",
                                 f"Hủy Limit ({reason}) gặp phản hồi: {exc}; kiểm tra fill trước khi kết thúc",
                                 symbol=symbol, event_id=sid)
 
@@ -721,7 +721,7 @@ class ExecutionGuardLive:
         try:
             active = self.store.load_active_guard_orders()
         except Exception as exc:
-            self.control.report("L3_GUARD", "recover_load", f"Không tải được active guard orders khi khởi động: {exc}")
+            self.control.report("L3", "guard_recover_load", f"Không tải được active guard orders khi khởi động: {exc}")
             return results
 
         for row in active:
