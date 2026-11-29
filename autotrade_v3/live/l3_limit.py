@@ -87,7 +87,6 @@ class L3LimitLifecycle:
         self.poll_sleep_sec = max(0.01, float(poll_sleep_sec))
         self._lock = threading.RLock()
         self._locks: dict[str, Any] = {}
-        self._halted_strategies: set[str] = set()
         self._rows: dict[str, dict[str, Any]] = {}
         self._dirty: dict[str, dict[str, Any]] = {}
         self._submitting: set[str] = set()
@@ -98,14 +97,6 @@ class L3LimitLifecycle:
     def _key_lock(self, key: str):
         with self._lock:
             return self._locks.setdefault(key, threading.RLock())
-
-    def is_halted(self, key: str) -> bool:
-        with self._lock:
-            return key in self._halted_strategies
-
-    def halted(self) -> list[str]:
-        with self._lock:
-            return sorted(self._halted_strategies)
 
     def _remember(self, sid: str, fields: dict[str, Any]) -> None:
         with self._lock:
@@ -232,7 +223,10 @@ class L3LimitLifecycle:
 
     def _has_active_strategy_order(self, strategy_key: str, exclude_signal_id: str | None = None) -> bool:
         return any(
-            str(r.get("strategy_key")) == strategy_key and str(r.get("signal_id")) != str(exclude_signal_id)
+            str(r.get("strategy_key")) == strategy_key
+            and str(r.get("signal_id")) != str(exclude_signal_id)
+            and not (r.get("raw_state") or {}).get("entry_terminal_status")
+            and int(r.get("expire_time_ms") or 0) > self.clock_ms()
             for r in self.store.load_active_guard_orders()
         )
 
@@ -247,7 +241,7 @@ class L3LimitLifecycle:
                 return None
 
     def _submit_m3_limit(self, sig: V3Signal, skey: str, init, feat) -> threading.Thread | None:
-        if self._stop_event.is_set() or self.executor is None or self.is_halted(skey):
+        if self._stop_event.is_set() or self.executor is None:
             return None
         assert init.limit_price is not None and init.expire_time_ms is not None
         if self.store.get_guard_order(sig.event_id) is not None:
@@ -454,9 +448,6 @@ class L3LimitLifecycle:
         proven = bool(result.get("persisted")) and (stage == "protected" or closed)
         terminal = "FILLED" if ev.status == FILLED else ("EXPIRED" if ev.status == "EXPIRED" else "CANCELLED")
         status = terminal if proven else "RECONCILIATION_REQUIRED"
-        if stage != "protected" or not proven:
-            with self._lock:
-                self._halted_strategies.add(skey)
         self._store_update(signal_id, {"order_status": status, "filled_qty": float(filled),
                                       "protected_qty": float(filled) if sl_ok else 0.0,
                                       "actual_entry": ev.avg_price,
