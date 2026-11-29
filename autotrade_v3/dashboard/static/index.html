@@ -9,9 +9,9 @@
 <title>Autotrade · Hiệu quả giao dịch</title>
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg">
-<link rel="stylesheet" href="/static/app.css?v=20261121-combo-roi-history-v1">
-<script defer src="/static/pnl_chart.js?v=20261121-combo-roi-history-v1"></script>
-<script defer src="/static/app.js?v=20261121-combo-roi-history-v1"></script>
+<link rel="stylesheet" href="/static/app.css?v=20261129-guard-pnl-v1">
+<script defer src="/static/pnl_chart.js?v=20261129-guard-pnl-v1"></script>
+<script defer src="/static/app.js?v=20261129-guard-pnl-v1"></script>
 </head>
 <body>
 <main class="app">
@@ -38,6 +38,22 @@
     <button id="tab-btc" type="button" class="symbol-tab active" aria-pressed="true">BTC</button>
     <button id="tab-eth" type="button" class="symbol-tab" aria-pressed="false">ETH</button>
   </div>
+  <section class="panel pnl-chart-panel" aria-labelledby="pnl-chart-heading">
+    <div class="section-head">
+      <div><div class="section-kicker">PNL THEO NGÀY ĐÓNG LỆNH</div><h2 id="pnl-chart-heading">PnL tích lũy · <span id="pnl-active-symbol">BTC</span></h2></div>
+      <span id="pnl-trade-count" class="panel-count">—</span>
+    </div>
+    <div class="pnl-chart-toolbar">
+      <strong id="pnl-summary" aria-live="polite">—</strong>
+      <label for="pnl-combo-filter">Combo
+        <select id="pnl-combo-filter" aria-label="Chọn combo để làm nổi trên biểu đồ">
+          <option value="">Tất cả Combo</option>
+        </select>
+      </label>
+    </div>
+    <div class="pnl-chart-plot"><svg id="pnl-svg" role="img" aria-label="PnL tích lũy theo ngày đóng lệnh"></svg></div>
+    <p class="section-note" id="pnl-chart-note" hidden></p>
+  </section>
   <section class="panel" id="combos" aria-labelledby="combos-heading">
     <div class="section-head">
       <div><div class="section-kicker">PERFORMANCE</div><h2 id="combos-heading">Hiệu quả từng Combo · <span id="active-symbol">BTC</span></h2></div>
@@ -56,29 +72,14 @@
       <span id="guard-strategy-counts" class="panel-count">GUARD17 (M3:7 · M2:6 · M1:4)</span>
     </div>
     <div class="guard-counts-grid" aria-live="polite">
-      <div><small>Pending Limit</small><strong id="guard-pending">0</strong></div>
-      <div><small>Wait Confirm</small><strong id="guard-wait">0</strong></div>
-      <div><small>Filled</small><strong id="guard-filled">0</strong></div>
-      <div><small>Expired / Inv</small><strong id="guard-expired">0</strong></div>
-      <div><small>M1 Veto</small><strong id="guard-vetoed">0</strong></div>
-      <div><small>Reconcile</small><strong id="guard-reconcile">0</strong></div>
+      <div><small>Chờ Limit</small><strong id="guard-pending">—</strong></div>
+      <div><small>Chờ M15</small><strong id="guard-wait">—</strong></div>
+      <div><small>Đã khớp</small><strong id="guard-filled">—</strong></div>
+      <div><small>Hết hạn / mất hiệu lực</small><strong id="guard-expired">—</strong></div>
+      <div><small>Bị lọc M1/M2</small><strong id="guard-vetoed">—</strong></div>
+      <div><small>Đã hủy</small><strong id="guard-cancelled">—</strong></div>
     </div>
-  </section>
-  <section class="panel pnl-chart-panel" aria-labelledby="pnl-chart-heading">
-    <div class="section-head">
-      <div><div class="section-kicker">PNL THEO NGÀY ĐÓNG LỆNH</div><h2 id="pnl-chart-heading">PnL tích lũy · <span id="pnl-active-symbol">BTC</span></h2></div>
-      <span id="pnl-trade-count" class="panel-count">—</span>
-    </div>
-    <div class="pnl-chart-toolbar">
-      <strong id="pnl-summary" aria-live="polite">—</strong>
-      <label for="pnl-combo-filter">Combo
-        <select id="pnl-combo-filter" aria-label="Chọn combo để làm nổi trên biểu đồ">
-          <option value="">Tất cả Combo</option>
-        </select>
-      </label>
-    </div>
-    <div class="pnl-chart-plot"><svg id="pnl-svg" role="img" aria-label="PnL tích lũy theo ngày đóng lệnh"></svg></div>
-    <p class="section-note" id="pnl-chart-note" hidden></p>
+    <div class="guard-reconcile-line"><span>Chưa đối soát xong</span><strong id="guard-reconcile">—</strong></div>
   </section>
   <section class="panel calendar-panel" id="history" aria-labelledby="history-heading">
     <div class="section-head">
