@@ -192,13 +192,6 @@ class ExecutionGuardLive:
         if eff_mode == "M0" or self.execution_mode == "off" or not self.enabled:
             return self.executor.submit(sig)
 
-        with self._lock:
-            if self.limit_lifecycle.is_halted(skey):
-                self.control.report("L3", "guard_strategy_halted",
-                                    f"Bỏ qua tín hiệu mới cho {skey}: chiến lược đang tạm khóa vì lỗi bảo vệ trước đó",
-                                    symbol=sig.symbol, event_id=sig.event_id, error_code="GUARD_STRATEGY_HALTED")
-                return None
-
         c_df = candles_df if candles_df is not None else self._get_candles(sig.symbol)
         if c_df is None or c_df.empty:
             self.control.report("L3", "guard_missing_candles",
@@ -376,9 +369,7 @@ class ExecutionGuardLive:
                     continue
                 # Re-check admission & rollback gate before dispatching delayed entry
                 eff_now = self.effective_mode_for(sym, sig.combo)
-                with self._lock:
-                    halted = self.limit_lifecycle.is_halted(str(row["strategy_key"]))
-                if not self.enabled or self.execution_mode != "live" or halted:
+                if not self.enabled or self.execution_mode != "live":
                     self._store_update(sid, {"order_status": "CANCELLED", "decision_reason": "M2_BLOCKED_AT_CONFIRM"}, symbol=sym)
                     continue
                 persisted = self._store_update(sid, {
@@ -490,6 +481,5 @@ class ExecutionGuardLive:
             "execution_mode": self.execution_mode,
             "registry_hash": self.registry_hash,
             "overrides": dict(self.overrides),
-            "halted_strategies": self.limit_lifecycle.halted(),
             "counts": counts,
         }
