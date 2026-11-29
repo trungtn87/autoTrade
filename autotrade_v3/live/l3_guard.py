@@ -74,8 +74,8 @@ class ExecutionGuardLive:
         self.poll_sleep_sec = float(poll_sleep_sec)
 
         self.enabled: bool = bool(getattr(settings, "execution_guard_enabled", True))
-        raw_mode = str(getattr(settings, "execution_guard_mode", "shadow") or "shadow").strip().lower()
-        self.execution_mode: str = raw_mode if raw_mode in ("off", "shadow", "live") else "shadow"
+        raw_mode = str(getattr(settings, "execution_guard_mode", "live") or "live").strip().lower()
+        self.execution_mode: str = raw_mode if raw_mode in ("off", "shadow", "live") else "live"
         self.overrides: dict[str, GuardMode] = parse_strategy_overrides(
             getattr(settings, "execution_guard_strategy_override", "")
         )
@@ -378,7 +378,7 @@ class ExecutionGuardLive:
                 eff_now = self.effective_mode_for(sym, sig.combo)
                 with self._lock:
                     halted = self.limit_lifecycle.is_halted(str(row["strategy_key"]))
-                if not self.enabled or self.execution_mode == "off" or halted:
+                if not self.enabled or self.execution_mode != "live" or halted:
                     self._store_update(sid, {"order_status": "CANCELLED", "decision_reason": "M2_BLOCKED_AT_CONFIRM"}, symbol=sym)
                     continue
                 persisted = self._store_update(sid, {
@@ -396,6 +396,9 @@ class ExecutionGuardLive:
             if gmode == "M3" and status in ("PENDING_LIMIT", "PARTIALLY_FILLED", "RECONCILIATION_REQUIRED"):
                 rec = self.reconcile_order(sid)
                 if rec.get("order_status") in M3_TERMINAL_STATES:
+                    continue
+                latest = self.store.get_guard_order(sid) or row
+                if (latest.get("raw_state") or {}).get("entry_terminal_status"):
                     continue
                 exp_ms = int(row.get("expire_time_ms") or 0)
                 if exp_ms and cur_ms >= exp_ms:
@@ -440,7 +443,8 @@ class ExecutionGuardLive:
                     results.append({"signal_id": sid, "action": "CHECKED_M2_ON_RESTART"})
             elif gmode == "M3":
                 rec = self.reconcile_order(sid)
-                if rec.get("order_status") not in M3_TERMINAL_STATES and exp_ms and cur_ms >= exp_ms:
+                if (rec.get("order_status") not in M3_TERMINAL_STATES and exp_ms and cur_ms >= exp_ms
+                        and not ((self.store.get_guard_order(sid) or row).get("raw_state") or {}).get("entry_terminal_status")):
                     rec = self._cancel_and_reconcile(row, target_terminal="EXPIRED", reason="RESTART_TTL_EXPIRED")
                 results.append({"signal_id": sid, "action": "RECOVERED_M3", **rec})
         return results
