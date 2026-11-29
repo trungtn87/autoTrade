@@ -237,100 +237,108 @@ class L3Executor:
             return {**out, "stage": stage, "error": msg}
         return self._protect_guarded(sig, cfg, ev, out, entry_order_id, raw_entry)
 
-    def protect_limit_fill(
-        self,
-        sig: V3Signal,
-        *,
-        entry_order_id: str | None,
-        client_order_id_val: str,
-        evidence: OrderEvidence,
-        raw_entry: dict[str, Any],
-        delta_qty: str,
-        step_index: int = 0,
-    ) -> dict[str, Any]:
-        """Protect an M3 Limit fill tranche (partial or full) using exact L3 TP/SL & force-close rules."""
-        cfg = sig.case()
-        if cfg is None or float(delta_qty) <= 0 or evidence.avg_price <= 0:
-            return {"event_id": sig.event_id, "stage": "entry_params_invalid", "error": "invalid limit fill params"}
+    def record_attached_limit(self, sig: V3Signal, *, evidence: OrderEvidence,
+                              client_order_id_val: str, tp_price: float, sl_price: float,
+                              legs: dict[str, OrderEvidence], force_close_allowed: bool = False) -> dict:
+        """Register one native Limit fill in the normal L3/L4 ledger.
 
-        tranche_event_id = sig.event_id if step_index == 0 else f"{sig.event_id}|p{step_index}"
-        tranche_sig = V3Signal(
-            event_id=tranche_event_id,
-            symbol=sig.symbol,
-            combo=sig.combo,
-            combo_name=sig.combo_name,
-            side=sig.side,
-            timeframe=sig.timeframe,
-            close_time=sig.close_time,
-            entry=sig.entry,
-            tp=sig.tp,
-            sl=sig.sl,
-            tp_pct=sig.tp_pct,
-            sl_pct=sig.sl_pct,
-            registry_version=sig.registry_version,
-            spec_hash=sig.spec_hash,
-            signal_variant=sig.signal_variant,
-        )
-        tranche_coid = client_order_id_val if step_index == 0 else f"{client_order_id_val}-p{step_index}"
-        out: dict[str, Any] = {
-            "event_id": tranche_event_id,
-            "symbol": sig.symbol,
-            "combo": sig.combo_name,
-            "side": sig.side.upper(),
-            "client_order_id": tranche_coid,
-            "leverage": self.settings.leverage,
-            "requested_qty": delta_qty,
-            "entry_order_id": entry_order_id,
-            "entry_status": evidence.status,
-        }
+        The caller supplies exact child evidence, not inferred price/quantity matches.
+        Never POST a second SL or TP. Unknown ownership is an alert, not proof of absence.
+        """
+        qty = evidence.executed_qty_raw
+        entry_id = evidence.order_id
+        out = {"event_id": sig.event_id, "symbol": sig.symbol, "combo": sig.combo_name,
+               "side": sig.side.upper(), "client_order_id": client_order_id_val,
+               "leverage": self.settings.leverage, "requested_qty": evidence.order.get("origQty") or qty,
+               "entry_order_id": entry_id, "entry_status": evidence.status,
+               "executed_qty": qty, "avg_price": evidence.avg_price,
+               "tp_price": tp_price, "sl_price": sl_price}
         try:
-            claim = self.store.claim_execution({**out, "event_id": tranche_event_id})
+            self.store.claim_execution(out)
         except Exception as exc:
-            claim = None
-            self._pending_claims[tranche_event_id] = {**out, "event_id": tranche_event_id}
-            self._report(tranche_sig, "db_claim", f"Không ghi được execution_orders cho lệnh Limit (vẫn bảo vệ): {exc}")
+            self._report(sig, "attached_claim", f"Cannot persist native Limit fill: {type(exc).__name__}")
+            return {**out, "stage": "protection_reconciliation_required", "persisted": False}
 
-        if claim == EXISTS:
-            # A prior process may have submitted protection before its Guard
-            # state was saved. Do not blindly POST another SL, TP or close.
-            return self._recover_limit_protection(tranche_sig, cfg, evidence, out, delta_qty)
-
-        tranche_order = {**evidence.order, "executedQty": str(delta_qty)}
-        tranche_ev = OrderEvidence(
-            status=evidence.status,
-            order=tranche_order,
-            raw=evidence.raw,
-            error=evidence.error,
-            error_code=evidence.error_code,
-            queried_at=evidence.queried_at,
-            lookup=evidence.lookup,
-        )
-        res = self._protect_guarded(tranche_sig, cfg, tranche_ev, out, entry_order_id, raw_entry)
-        self.results.append(clean(res))
-        del self.results[:-200]
-        return res
-
-    def _recover_limit_protection(self, sig: V3Signal, cfg, evidence: OrderEvidence,
-                                  out: dict[str, Any], delta_qty: str) -> dict[str, Any]:
-        """Read exact deterministic protection IDs; never repost ambiguous legs."""
-        side = sig.side.upper()
-        opposite = "SELL" if side == "BUY" else "BUY"
-        position_side = "LONG" if side == "BUY" else "SHORT"
-        tp, sl = hard_tp_sl(evidence.avg_price, 1 if side == "BUY" else -1, cfg)
         protection: dict[str, Any] = {}
-        for kind, trigger in (("sl", sl), ("tp", tp)):
-            ev = self.reader.confirm_order(sig.symbol, client_order_id=client_order_id(sig.event_id, kind))
-            params = {"side": opposite, "positionSide": position_side, "stopPrice": self.client.fmt_price(trigger)}
-            exact = ev.status in ACTIVE and not self._mismatch(kind, ev.order, {}, params, trigger, delta_qty, None)
-            # Do not accept absent quantity evidence as a match.
-            exact = exact and _dec(ev.order.get("origQty") or ev.order.get("quantity")) == _dec(delta_qty)
-            protection[kind] = {"status": "confirmed" if exact else "unknown", "order_id": ev.order_id,
-                                "evidence": ev.as_dict()}
-        if all(p["status"] == "confirmed" for p in protection.values()):
-            return {**out, "stage": "protected", "protection": protection}
-        self._report(sig, "limit_protection_recovery", "Existing tranche protection requires exact-ID reconciliation; no repeat POST",
-                     code="LIMIT_PROTECTION_UNKNOWN", details=protection)
-        return {**out, "stage": "protection_reconciliation_required", "protection": protection}
+        fields = {"entry_order_id": entry_id, "entry_status": evidence.status,
+                  "executed_qty": qty, "avg_price": evidence.avg_price, "exit_mode": "fixed_tp_sl",
+                  "raw_entry": {"guard_limit": True, "confirm": evidence.as_dict(), "strategy": sig.identity()}}
+        if evidence.order.get("updateTime") or evidence.order.get("time"):
+            from .store import ms_to_dt
+            fields["filled_at"] = ms_to_dt(int(evidence.order.get("updateTime") or evidence.order["time"]))
+        opposite = "SELL" if sig.side.upper() == "BUY" else "BUY"
+        position_side = "LONG" if sig.side.upper() == "BUY" else "SHORT"
+        for kind, trigger in (("sl", sl_price), ("tp", tp_price)):
+            ev = legs.get(kind)
+            params = {"side": opposite, "positionSide": position_side,
+                      "stopPrice": self.client.fmt_price(trigger)}
+            # Native child ID is supplied only via an explicit exchange relation.
+            valid = bool(ev and ev.order_id and ev.order.get("symbol") == sig.symbol
+                         and ev.order.get("type") == TYPES[kind]
+                         and ev.order.get("side") == opposite
+                         and ev.order.get("positionSide") == position_side
+                         and _dec(ev.order.get("origQty") or ev.order.get("quantity")) == _dec(qty)
+                         and _dec(ev.order.get("stopPrice")) == _dec(params["stopPrice"]))
+            status = "confirmed" if valid and ev is not None and ev.status in ACTIVE else (
+                "rejected" if valid and ev is not None and ev.status in TERMINAL_UNFILLED
+                and ev.executed_qty == 0 else "unknown")
+            protection[kind] = {"status": status, "order_id": ev.order_id if valid and ev else None,
+                                "evidence": {"params": params, "confirm": ev.as_dict() if ev else None}}
+            if valid and ev:
+                fields.update({kind + "_order_id": ev.order_id, kind + "_status": ev.status,
+                               kind + "_price": trigger, kind + "_qty": qty})
+                out[kind + "_order_id"] = ev.order_id
+        prior = self.store.get_execution(sig.event_id) or {}
+        old_protection = prior.get("raw_protection") or {}
+        if old_protection.get("cleanup"):
+            protection["cleanup"] = old_protection["cleanup"]
+        # Reuse exact-ID force close only when the SL failure and lack of a competing
+        # live/filled TP are proven. Persist the intent before mutation.
+        close = old_protection.get("force_close") or {}
+        if close:
+            close_ev = self.reader.confirm_order(sig.symbol, client_order_id=client_order_id(sig.event_id, "close"))
+            if close_ev.status == FILLED and _dec(close_ev.executed_qty_raw) == _dec(qty):
+                close = {**close, "confirmed": True, "order_id": close_ev.order_id, "confirm": close_ev.as_dict()}
+            protection["force_close"] = close
+        elif (force_close_allowed and protection["sl"]["status"] == "rejected"
+                and protection["tp"]["status"] == "rejected"):
+            protection["force_close"] = {"confirmed": False, "client_order_id": client_order_id(sig.event_id, "close"),
+                                         "intent": True}
+            try:
+                self.store.update_execution(sig.event_id, {**fields, "raw_protection": protection,
+                                                           "stage": "protection_incomplete"})
+            except Exception as exc:
+                self._report(sig, "attached_close_claim", f"Force Close intent not saved: {type(exc).__name__}")
+                return {**out, "stage": "protection_reconciliation_required", "persisted": False}
+            close = self._force_close(sig, opposite, position_side, qty, entry_id)
+            protection["force_close"] = close
+        sl_ok = protection["sl"]["status"] == "confirmed"
+        tp_ok = protection["tp"]["status"] == "confirmed"
+        stage = "protected" if sl_ok and tp_ok else "protection_incomplete"
+        if close.get("confirmed"):
+            stage = "sl_failed_force_closed"
+        try:
+            self.store.update_execution(sig.event_id, {**fields, "stage": stage,
+                "protection_status": "confirmed" if stage == "protected" else "failed",
+                "raw_protection": protection, "error": None if stage == "protected" else "native TP/SL reconciliation"})
+        except Exception as exc:
+            self._report(sig, "attached_store", f"Native Limit state not saved: {type(exc).__name__}")
+            return {**out, "stage": "protection_reconciliation_required", "persisted": False, "protection": protection}
+        out.update(stage=stage, protection=protection, persisted=True, sl_qty=qty, tp_qty=qty)
+        if stage == "protected" and prior.get("stage") != "protected" and self.alert is not None:
+            try:
+                self.alert.trade_success(out)
+            except Exception:
+                log.exception("V3_NATIVE_LIMIT_ALERT_FAILED")
+        elif stage == "protection_incomplete" and prior.get("stage") != stage:
+            self._report(sig, "attached_protection", "Native Limit fill: TP/SL not both confirmed by exact ID",
+                         order_id=entry_id, code="ATTACHED_PROTECTION_UNPROVEN", details=protection)
+        if self.on_settled is not None:
+            try:
+                self.on_settled("entry")
+            except Exception:
+                log.exception("V3_NATIVE_LIMIT_CLEANUP_REQUEST_FAILED")
+        return out
 
     # ------------------------------------------------------------------
     def _start_late_verify(self, sig, cfg, out, entry_order_id, raw_entry) -> None:
