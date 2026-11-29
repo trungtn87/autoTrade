@@ -48,12 +48,35 @@ with TemporaryDirectory(prefix="v3-pg-") as tmp:
             con.execute("create table autotrade_analytics.bingx_fills(trade_id varchar(90), order_id varchar(90),"
                         " symbol text, qty float, price float, realized_pnl float, fee float, timestamp_ms bigint,"
                         " primary key(trade_id, symbol))")
+            # Gate must fail before migration, and must not create any table.
+            from autotrade_v3.live.schema_gate import (
+                SchemaGateError, check_startup_schema, validate_schema,
+            )
+
+            check_startup_schema("", False)  # offline smoke is preserved
+            try:
+                check_startup_schema("", True)
+            except SchemaGateError:
+                pass
+            else:
+                raise AssertionError("trading credentials must require PostgreSQL")
+            con.execute(MIGRATION)
+            try:
+                validate_schema(uri)
+            except SchemaGateError as exc:
+                assert "missing table autotrade_v3.execution_guard_orders" in str(exc), str(exc)
+            else:
+                raise AssertionError("schema gate allowed missing Guard migration")
+            assert con.execute("select to_regclass('autotrade_v3.execution_guard_orders')").fetchone()[0] is None
             for _ in range(2):   # idempotent: second run is a no-op
                 con.execute(MIGRATION)
                 con.execute(MIGRATION_GUARD)
             got = {r[0] for r in con.execute(
                 "select table_name from information_schema.tables where table_schema='autotrade_v3'").fetchall()}
             assert got == TABLES, got
+            validate_schema(uri)
+            check_startup_schema(uri, True)
+            print("PASS: V3 schema gate blocks missing migration and passes approved schema")
             assert con.execute("select count(*) from autotrade_v3.candles").fetchone()[0] == 2
             assert con.execute("select payload from public.system_events").fetchone()[0] == "keep me"
             assert con.execute("select count(*) from public.candles").fetchone()[0] == 2
