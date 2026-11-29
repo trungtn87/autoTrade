@@ -292,6 +292,15 @@ class MemoryStore:
             merged["updated_at"] = now_iso
             self.guard_orders[sid] = merged
 
+    def mark_guard_submitted(self, signal_id: str) -> bool:
+        self._maybe_fail("update_guard_order")
+        with self._lock:
+            row = self.guard_orders.get(str(signal_id))
+            if row is None or row.get("order_status") != "CREATED":
+                return False
+            self.update_guard_order(signal_id, {"order_status": "SUBMITTED"})
+            return True
+
     def update_guard_order(self, signal_id: str, fields: dict) -> None:
         self._maybe_fail("update_guard_order")
         with self._lock:
@@ -496,6 +505,14 @@ class PostgresStore:
             f"{conflict} RETURNING signal_id", tuple(vals), fetch="one",
         )
         return CLAIMED if result is not None else EXISTS
+
+    def mark_guard_submitted(self, signal_id: str) -> bool:
+        row = self._exec(
+            f"UPDATE {SCHEMA}.execution_guard_orders SET order_status='SUBMITTED', updated_at=now() "
+            "WHERE signal_id=%s AND order_status='CREATED' RETURNING signal_id",
+            (signal_id,), fetch="one",
+        )
+        return row is not None
 
     def update_guard_order(self, signal_id: str, fields: dict) -> None:
         cols = [k for k in fields if k in GUARD_UPDATE_COLUMNS]
