@@ -7,12 +7,20 @@ finance row says ``is_fully_closed``. Open positions are filled entries without 
 from __future__ import annotations
 
 from collections import defaultdict
+import os
 from typing import Any
+
+from autotrade_v3.execution_guard import GUARD17_MODES
 
 PUBLIC_TRADE_FIELDS = ("symbol", "combo", "side", "entry_ms", "exit_ms", "close_type", "net_pnl", "roi_pct")
 PUBLIC_OPEN_FIELDS = ("symbol", "combo", "side", "entry_ms", "avg_price", "qty", "sl", "tp")
 PUBLIC_SIGNAL_FIELDS = ("symbol", "combo", "side", "signal_ms", "entry", "tp", "sl")
 PUBLIC_ERROR_FIELDS = ("layer", "symbol", "error_code", "time_ms", "discord_status")
+PUBLIC_GUARD_FIELDS = (
+    "strategy_key", "symbol", "combo_name", "side", "guard_mode", "execution_mode",
+    "guard_decision", "decision_reason", "limit_price", "filled_qty", "protected_qty",
+    "order_status", "fill_status", "protection_status", "signal_ms", "expire_time_ms",
+)
 
 
 def _f(value: Any) -> float:
@@ -37,7 +45,7 @@ def _window_ok(time_ms: int | None, now_ms: int, days: int | None) -> bool:
 def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int, dict],
                   signals: list[dict], errors: list[dict], candle_last_close: dict[str, int],
                   now_ms: int, symbol: str = "", combo: str = "", days: int | None = 30,
-                  public: bool = False) -> dict:
+                  public: bool = False, guard_orders: list[dict] | None = None) -> dict:
     """Build the dashboard JSON.
 
     ``orders``: execution_orders rows with ``id, event_id, symbol, combo, side, executed_qty, avg_price,
@@ -141,6 +149,47 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
     open_out = public_or_full(open_positions, PUBLIC_OPEN_FIELDS)
     signals_out = public_or_full(signal_rows[:50], PUBLIC_SIGNAL_FIELDS)
 
+    guard_rows = [
+        g for g in (guard_orders or [])
+        if keep(str(g.get("symbol") or ""), str(g.get("combo_name") or ""))
+        and _window_ok(g.get("signal_ms"), now_ms, days)
+    ]
+    guard_counts = {
+        "total": len(guard_rows),
+        "shadow": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "shadow"),
+        "live": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "live"),
+        "pending_limit": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"PENDING_LIMIT", "PARTIAL_FILL"}),
+        "wait_confirm": sum(1 for g in guard_rows if str(g.get("order_status") or "") == "WAIT_CONFIRM"),
+        "filled": sum(1 for g in guard_rows if str(g.get("fill_status") or "") in {"FILLED", "PARTIAL"}),
+        "expired": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"EXPIRED", "STALE_EXPIRED"}),
+        "invalidated": sum(
+            1 for g in guard_rows
+            if str(g.get("order_status") or "") == "INVALIDATED"
+            or str(g.get("decision_reason") or "").startswith("LIMIT_INVALIDATED")
+        ),
+        "vetoed": sum(
+            1 for g in guard_rows
+            if str(g.get("guard_decision") or "") == "VETO"
+            or (str(g.get("guard_mode") or "") in {"M1", "M2"} and str(g.get("order_status") or "") == "CANCELLED")
+        ),
+        "reconciliation_required": sum(
+            1 for g in guard_rows
+            if str(g.get("order_status") or "") == "RECONCILIATION_REQUIRED"
+            or str(g.get("protection_status") or "") == "FAILED"
+        ),
+    }
+    guard_recent = public_or_full(guard_rows[:100], PUBLIC_GUARD_FIELDS)
+    guard_enabled = os.getenv("V3_EXECUTION_GUARD_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    guard_mode_cfg = (
+        os.getenv("V3_EXECUTION_GUARD_MODE", "shadow").strip().lower()
+        if guard_enabled else "off"
+    )
+    strategy_mode_counts = {
+        "M3": sum(1 for m in GUARD17_MODES.values() if m == "M3"),
+        "M2": sum(1 for m in GUARD17_MODES.values() if m == "M2"),
+        "M1": sum(1 for m in GUARD17_MODES.values() if m == "M1"),
+    }
+
     return {
         "schema": "autotrade-v3-live-terminal-1",
         "generated_ms": now_ms,
@@ -151,5 +200,12 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
         "trades": trades_out,
         "open_positions": open_out,
         "signals": signals_out,
+        "execution_guard": {
+            "enabled": guard_enabled,
+            "mode": guard_mode_cfg,
+            "strategy_counts": strategy_mode_counts,
+            "counts": guard_counts,
+            "recent": guard_recent,
+        },
         "health": health,
     }

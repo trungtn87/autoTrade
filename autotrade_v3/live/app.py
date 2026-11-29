@@ -17,6 +17,7 @@ from .config import V3Settings
 from .l1_data import STEP_15M_MS, L1Data, expected_closed_open
 from .l2_strategy import L2Strategy
 from .l3_execution import L3Executor
+from .l3_guard import ExecutionGuardLive
 from .l4_leftover import LeftoverCleaner, v3_threads_busy
 from .l4_sl_resize import SLResizePoller
 from .l4_control import ControlLog, HourlySync, L4Reader
@@ -46,8 +47,20 @@ class Runtime:
         self.reader = L4Reader(self.client, self.store, self.control)
         self.executor = L3Executor(s, self.client, self.store, self.reader, self.control, self.alert)
         self.l1 = L1Data(s, self.candles, self.control, on_backfilled=self.on_backfilled)
-        self.l2 = L2Strategy(self.store, self.control, self.alert, self.executor if s.execution_enabled else None,
-                             registry=s.strategy_registry)
+        self.l2 = L2Strategy(self.store, self.control, self.alert, None, registry=s.strategy_registry)
+        self.guard = ExecutionGuardLive(
+            settings=s,
+            registry=self.l2.registry,
+            executor=self.executor if s.execution_enabled else None,
+            client=self.client,
+            store=self.store,
+            reader=self.reader,
+            control=self.control,
+            alert=self.alert,
+            candle_loader=lambda sym: self.candles.load(sym, "15m", limit=200),
+        )
+        if s.execution_enabled:
+            self.l2.executor = self.guard
         self.leftover = LeftoverCleaner(s, self.client, self.store, self.reader, self.control, self.alert,
                                         busy=v3_threads_busy)
         self.executor.on_settled = self.leftover.request
@@ -93,6 +106,11 @@ class Runtime:
             if (int(snapshot.latest_open_time) != open_time
                     or int(snapshot.latest_close_time) < self.started_ms):
                 return
+            # Evaluate active M2 confirmations & M3 INV_A/TTL on newly closed bar before new L2 dispatch
+            try:
+                self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
+            except Exception as exc:
+                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def on_recovered(self, symbol: str, snapshot) -> None:
@@ -105,6 +123,11 @@ class Runtime:
             self._processed[symbol] = open_time
             if int(snapshot.latest_close_time) < self.started_ms:
                 return  # never replay candles that closed before this process existed
+            # Evaluate active M2 confirmations & M3 INV_A/TTL on newly closed bar before new L2 dispatch
+            try:
+                self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
+            except Exception as exc:
+                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def _run_strategy(self, symbol: str, snapshot) -> None:
@@ -175,6 +198,11 @@ class Runtime:
                         snapshot = updated
                 except Exception:
                     pass  # the last validated L1 snapshot remains safe to retry
+            # Evaluate active M2 confirmations & M3 INV_A/TTL on newly closed bar before new L2 dispatch
+            try:
+                self.guard.on_closed_candle(symbol, snapshot.candles, now_ms=int(snapshot.latest_close_time))
+            except Exception as exc:
+                self.control.report("L3_GUARD", "on_closed_candle", f"Lỗi cập nhật Guard nến {symbol}: {exc}", symbol=symbol)
             self._run_strategy(symbol, snapshot)
 
     def on_backfilled(self, symbol: str) -> None:
@@ -242,6 +270,11 @@ class Runtime:
                 f"WebSocket: {'bật' if s.websocket_enabled else 'tắt'}",
             ])
         if s.is_postgres:
+            if s.execution_enabled:
+                try:
+                    self.guard.recover_pending()
+                except Exception as exc:
+                    self.control.report("L3_GUARD", "recover_startup", f"Lỗi khôi phục Execution Guard lúc khởi động: {exc}")
             self.hourly.start()
             if s.execution_enabled:
                 self.sl_resize_poll.start()
@@ -306,6 +339,7 @@ class Runtime:
             "hourly_sync": self.hourly.status(),
             "leftover_cleanup": self.leftover.status(),
             "sl_resize": self.sl_resize_poll.status(),
+            "execution_guard": self.guard.status(),
             "legacy_v2_trading": False,
         })
 
@@ -336,9 +370,11 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
         reg = r.l2.registry_view()
         body = {"engine": ENGINE_NAME, "ok": bool(ok_data), "status": r.status,
                 "strategy_registry": {"version": reg.get("version"), "count": reg.get("count"),
-                                      "spec_hash": reg.get("spec_hash"), "exit_policy": reg.get("exit_policy"),
+                                      "spec_hash": reg.get("spec_hash"), "guard_registry_hash": reg.get("guard_registry_hash"),
+                                      "exit_policy": reg.get("exit_policy"),
                                       "signal_variants": reg.get("signal_variants"), "combos": reg.get("combos"),
                                       "error": reg.get("error")},
+                "execution_guard": r.guard.status(),
                 "execution_enabled": r.settings.execution_enabled, "data_health": clean(r.l1.health)}
         # Liveness is always 200 so a platform health check never restarts the
         # process between an Entry and its protection; data health is in the body.

@@ -22,8 +22,14 @@ from typing import Any
 REGISTRY_LAB11_23 = "V3_LIVE_23_LAB_11_V1"
 REGISTRY_PLUS44_44 = "V3_LIVE_44_PLUS44_V1"
 REGISTRY_PLUS43_V2_1 = "V3_LIVE_44_PLUS43_V2_1_TP_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS43_V2_1
-KNOWN_REGISTRIES = (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS44_44, REGISTRY_LAB11_23)
+REGISTRY_PLUS43_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS43_GUARD17
+KNOWN_REGISTRIES = (
+    REGISTRY_PLUS43_GUARD17,
+    REGISTRY_PLUS43_V2_1,
+    REGISTRY_PLUS44_44,
+    REGISTRY_LAB11_23,
+)
 DEFAULT_WINDOW_BARS: dict[str, int] = {
     "BTC-USDT": 3_400,
     "ETH-USDT": 12_000,
@@ -72,6 +78,11 @@ class ComboSpec:
     sl_pct: float
     signal_variant: str = "BASELINE"
     window_bars: int | None = None
+    guard_mode: str = "M0"
+    guard_side_policy: str = "BOTH"
+    guard_k_m15: int | None = None
+    guard_retracement: float | None = None
+    guard_ttl_min: int | None = None
 
     def __post_init__(self) -> None:
         if self.window_bars is not None:
@@ -118,6 +129,7 @@ class StrategyRegistry:
     new6_signal_mode: str = "virtual_position"
     h1_both_1: dict = field(default_factory=dict)
     provenance: dict = field(default_factory=dict)
+    guard_registry_hash: str | None = None
 
     def for_symbol(self, symbol: str) -> list[ComboSpec]:
         sym = symbol.upper()
@@ -145,6 +157,8 @@ class StrategyRegistry:
         for c in sorted(self.combos, key=lambda x: (x.symbol, x.combo_id)):
             out.setdefault(c.symbol, []).append(c.token + (f"[{c.signal_variant}]" if c.signal_variant != "BASELINE" else ""))
         return {"version": self.version, "count": len(self.combos), "spec_hash": self.spec_hash,
+                "guard_registry_hash": self.guard_registry_hash,
+                "guard_modes": {c.key: c.guard_mode for c in self.combos if c.guard_mode != "M0"},
                 "new6_signal_mode": self.new6_signal_mode, "exit_policy": "FIXED_TP_SL", "combos": out,
                 "signal_variants": {c.key: c.signal_variant for c in self.combos if c.signal_variant != "BASELINE"}}
 
@@ -168,10 +182,11 @@ def _load_lab10_23() -> StrategyRegistry:
 
 
 def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
-    """43 combo-symbols (23 PRUNE23 + 20 TV21): PLUS44 or PLUS43_V2_1_TP (file ``<name>.json``)."""
+    """43 combo-symbols (23 PRUNE23 + 20 TV21): PLUS44, PLUS43_V2_1_TP, or PLUS43_GUARD17."""
     from .l2_tv21 import TV21_CONFIG_MAP, TV21_CONFIG_MAP_V2_1
 
-    cfg_map = TV21_CONFIG_MAP_V2_1 if name == REGISTRY_PLUS43_V2_1 else TV21_CONFIG_MAP
+    use_v21_tv = name in (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17)
+    cfg_map = TV21_CONFIG_MAP_V2_1 if use_v21_tv else TV21_CONFIG_MAP
     raw = json.loads((_DIR / f"{name}.json").read_text(encoding="utf-8"))
     if raw["registry_version"] != name:
         raise ValueError(f"registry file declares {raw['registry_version']!r}")
@@ -179,6 +194,11 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
     for c in raw["combos"]:
         cid = int(c["combo_id"])
         token = case_name(cid)
+        gmode = str(c.get("guard_mode") or "M0")
+        gside = str(c.get("guard_side_policy") or "BOTH")
+        gk = int(c["guard_k_m15"]) if c.get("guard_k_m15") is not None else None
+        gret = float(c["guard_retracement"]) if c.get("guard_retracement") is not None else None
+        gttl = int(c["guard_ttl_min"]) if c.get("guard_ttl_min") is not None else None
         if 31001 <= cid <= 31099:
             cfg = cfg_map.get(token)
             if cfg is None or cfg.symbol != c["symbol"] or cfg.combo_id != cid or cfg.timeframe != c["timeframe"]:
@@ -201,6 +221,11 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
                     sl_pct=float(c["sl_pct"]),
                     signal_variant="TV21",
                     window_bars=(int(c["window_bars"]) if c.get("window_bars") is not None else None),
+                    guard_mode=gmode,
+                    guard_side_policy=gside,
+                    guard_k_m15=gk,
+                    guard_retracement=gret,
+                    guard_ttl_min=gttl,
                 )
             )
         else:
@@ -217,11 +242,38 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
                     sl_pct=float(c["sl_pct"]),
                     signal_variant="LAB_10",
                     window_bars=(int(c["window_bars"]) if c.get("window_bars") is not None else None),
+                    guard_mode=gmode,
+                    guard_side_policy=gside,
+                    guard_k_m15=gk,
+                    guard_retracement=gret,
+                    guard_ttl_min=gttl,
                 )
             )
     combos = tuple(specs)
     if len(combos) != 43 or len({(c.symbol, c.combo_id) for c in combos}) != 43:
         raise ValueError(f"{name} phải có đúng 43 combo-symbol duy nhất")
+    guard_hash = str(raw["guard_registry_hash"]) if raw.get("guard_registry_hash") else None
+    if name == REGISTRY_PLUS43_GUARD17:
+        from autotrade_v3.execution_guard import build_guard17_entries, compute_guard17_registry_hash
+
+        g_entries = build_guard17_entries(
+            [
+                {
+                    "symbol": sp.symbol,
+                    "combo_id": sp.combo_id,
+                    "combo_name": sp.token,
+                    "timeframe": sp.native_timeframe,
+                    "source_group": "TV20" if 31001 <= sp.combo_id <= 31099 else "PRUNE23",
+                    "tp_pct": sp.tp_pct,
+                    "sl_pct": sp.sl_pct,
+                }
+                for sp in combos
+            ]
+        )
+        computed = compute_guard17_registry_hash(g_entries)
+        if guard_hash and guard_hash != computed:
+            raise ValueError(f"{name}: guard_registry_hash mismatch {guard_hash} != {computed}")
+        guard_hash = computed
     return StrategyRegistry(
         version=f"{name}@1.0.0",
         combos=combos,
@@ -230,6 +282,7 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
             "source": "autotrade_v3.live.l2_lab10 + autotrade_v3.live.l2_tv21 (PLUS44)",
             "parent_source": dict(raw["parent_source"]),
         },
+        guard_registry_hash=guard_hash,
     )
 
 
@@ -241,7 +294,11 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        _CACHE[v] = _load_plus44_44(v) if v in (REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1) else _load_lab10_23()
+        _CACHE[v] = (
+            _load_plus44_44(v)
+            if v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1)
+            else _load_lab10_23()
+        )
     return _CACHE[v]
 
 

@@ -17,7 +17,16 @@ sys.path.insert(0, str(ROOT))
 from autotrade_v3.live.store import CLAIMED, EXISTS, CandleStore, PostgresStore
 
 MIGRATION = (ROOT / "supabase/migrations/20261114000000_v3_five_layer_tables.sql").read_text()
-TABLES = {"candles", "strategy_signals", "execution_orders", "execution_results", "execution_finances", "control_logs"}
+MIGRATION_GUARD = (ROOT / "supabase/migrations/20261129000000_v3_execution_guard.sql").read_text()
+TABLES = {
+    "candles",
+    "strategy_signals",
+    "execution_orders",
+    "execution_results",
+    "execution_finances",
+    "control_logs",
+    "execution_guard_orders",
+}
 
 with TemporaryDirectory(prefix="v3-pg-") as tmp:
     server = pgserver.get_server(Path(tmp) / "pgdata", cleanup_mode="delete")
@@ -41,6 +50,7 @@ with TemporaryDirectory(prefix="v3-pg-") as tmp:
                         " primary key(trade_id, symbol))")
             for _ in range(2):   # idempotent: second run is a no-op
                 con.execute(MIGRATION)
+                con.execute(MIGRATION_GUARD)
             got = {r[0] for r in con.execute(
                 "select table_name from information_schema.tables where table_schema='autotrade_v3'").fetchall()}
             assert got == TABLES, got
@@ -105,7 +115,44 @@ with TemporaryDirectory(prefix="v3-pg-") as tmp:
         cs.trim("BTC-USDT", "15m", 3)
         assert cs.stats("BTC-USDT", "15m")["count"] == 3
         assert list(cs.load("BTC-USDT", "15m")["open_time"]) == [2002, 2003, 2004]
-        print("PASS: V3 migration (6 tables, idempotent, legacy untouched) + PostgresStore on isolated PostgreSQL",
+
+        # Guard table check (additive, idempotent)
+        store.upsert_guard_order({
+            "signal_id": "SIG_G1",
+            "strategy_key": "BTC-USDT/101",
+            "strategy_version": "PLUS43_GUARD17_V1",
+            "registry_hash": "hash123",
+            "symbol": "BTC-USDT",
+            "combo_id": 101,
+            "combo_name": "C11",
+            "timeframe": "1h",
+            "side": "BUY",
+            "guard_mode": "M3",
+            "execution_mode": "live",
+            "signal_time": now,
+            "signal_close_ms": 1763000000000,
+            "fomo_features": {"range_atr": 3.0},
+            "guard_decision": "PENDING_LIMIT",
+            "decision_reason": "M3_PULLBACK_LIMIT",
+            "limit_price": 99500.0,
+            "invalidation_price": 99000.0,
+            "expire_time": now + timedelta(minutes=30),
+            "expire_time_ms": 1763001800000,
+            "client_order_id": "v3g-sig1",
+            "requested_qty": 0.001,
+            "filled_qty": 0.0,
+            "protected_qty": 0.0,
+            "order_status": "PENDING_LIMIT",
+            "fill_status": "UNFILLED",
+            "protection_status": "NONE",
+            "tp_pct": 0.018,
+            "sl_pct": 0.009,
+            "raw_state": {"signal": {"event_id": "SIG_G1"}},
+        })
+        assert len(store.load_active_guard_orders()) == 1
+        store.update_guard_order("SIG_G1", {"order_status": "FILLED", "filled_qty": 0.001, "protected_qty": 0.001, "fill_status": "FILLED", "protection_status": "CONFIRMED"})
+        assert len(store.load_active_guard_orders()) == 0
+        print("PASS: V3 migration (7 tables, idempotent, legacy untouched) + PostgresStore on isolated PostgreSQL",
               "")
     finally:
         server.cleanup()

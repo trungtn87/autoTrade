@@ -92,6 +92,7 @@ def to_legacy(payload: dict[str, Any], candle_last_close: dict[str, int]) -> dic
         "summary": {"closed": int(payload.get("summary", {}).get("closed_trades", len(trades))),
                     "total": len(history)},
         "unresolved": len(open_positions),
+        "execution_guard": payload.get("execution_guard") or {},
     }
 
 

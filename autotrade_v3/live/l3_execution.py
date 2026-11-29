@@ -238,6 +238,73 @@ class L3Executor:
             return {**out, "stage": stage, "error": msg}
         return self._protect_guarded(sig, cfg, ev, out, entry_order_id, raw_entry)
 
+    def protect_limit_fill(
+        self,
+        sig: V3Signal,
+        *,
+        entry_order_id: str | None,
+        client_order_id_val: str,
+        evidence: OrderEvidence,
+        raw_entry: dict[str, Any],
+        delta_qty: str,
+        step_index: int = 0,
+    ) -> dict[str, Any]:
+        """Protect an M3 Limit fill tranche (partial or full) using exact L3 TP/SL & force-close rules."""
+        cfg = sig.case()
+        if cfg is None or float(delta_qty) <= 0 or evidence.avg_price <= 0:
+            return {"event_id": sig.event_id, "stage": "entry_params_invalid", "error": "invalid limit fill params"}
+
+        tranche_event_id = sig.event_id if step_index == 0 else f"{sig.event_id}|p{step_index}"
+        tranche_sig = V3Signal(
+            event_id=tranche_event_id,
+            symbol=sig.symbol,
+            combo=sig.combo,
+            combo_name=sig.combo_name,
+            side=sig.side,
+            timeframe=sig.timeframe,
+            close_time=sig.close_time,
+            entry=sig.entry,
+            tp=sig.tp,
+            sl=sig.sl,
+            tp_pct=sig.tp_pct,
+            sl_pct=sig.sl_pct,
+            registry_version=sig.registry_version,
+            spec_hash=sig.spec_hash,
+            signal_variant=sig.signal_variant,
+        )
+        tranche_coid = client_order_id_val if step_index == 0 else f"{client_order_id_val}-p{step_index}"
+        out: dict[str, Any] = {
+            "event_id": tranche_event_id,
+            "symbol": sig.symbol,
+            "combo": sig.combo_name,
+            "side": sig.side.upper(),
+            "client_order_id": tranche_coid,
+            "leverage": self.settings.leverage,
+            "requested_qty": delta_qty,
+            "entry_order_id": entry_order_id,
+            "entry_status": evidence.status,
+        }
+        try:
+            self.store.claim_execution({**out, "event_id": tranche_event_id})
+        except Exception as exc:
+            self._pending_claims[tranche_event_id] = {**out, "event_id": tranche_event_id}
+            self._report(tranche_sig, "db_claim", f"Không ghi được execution_orders cho lệnh Limit (vẫn bảo vệ): {exc}")
+
+        tranche_order = {**evidence.order, "executedQty": str(delta_qty)}
+        tranche_ev = OrderEvidence(
+            status=evidence.status,
+            order=tranche_order,
+            raw=evidence.raw,
+            error=evidence.error,
+            error_code=evidence.error_code,
+            queried_at=evidence.queried_at,
+            lookup=evidence.lookup,
+        )
+        res = self._protect_guarded(tranche_sig, cfg, tranche_ev, out, entry_order_id, raw_entry)
+        self.results.append(clean(res))
+        del self.results[:-200]
+        return res
+
     # ------------------------------------------------------------------
     def _start_late_verify(self, sig, cfg, out, entry_order_id, raw_entry) -> None:
         """GET-only re-check of an UNKNOWN Entry. Never resends; protects it if it shows up filled."""

@@ -99,3 +99,26 @@ def test_errors_older_than_24h_are_not_counted_and_candles_reported() -> None:
     p = _build(errors=errors, candle_last_close={"ETH-USDT": NOW - 900_000, "BTC-USDT": NOW - 900_000})
     assert p["summary"]["errors_last_24h"] == 0
     assert [c["symbol"] for c in p["health"]["candles"]] == ["BTC-USDT", "ETH-USDT"]
+
+
+def test_execution_guard_counts_do_not_pollute_open_positions_or_losses() -> None:
+    guard_orders = [
+        {"signal_id": "SIG1", "strategy_key": "BTC-USDT/101", "symbol": "BTC-USDT", "combo_name": "C11",
+         "side": "BUY", "guard_mode": "M3", "execution_mode": "shadow", "guard_decision": "PLACE_PULLBACK_LIMIT",
+         "decision_reason": "fomo_triggered", "limit_price": 99000.0, "filled_qty": 0.0, "protected_qty": 0.0,
+         "order_status": "PENDING_LIMIT", "fill_status": "UNFILLED", "protection_status": "NONE",
+         "signal_ms": NOW - 600_000, "expire_time_ms": NOW + 1_200_000},
+        {"signal_id": "SIG2", "strategy_key": "ETH-USDT/31007", "symbol": "ETH-USDT", "combo_name": "TV07",
+         "side": "SELL", "guard_mode": "M1", "execution_mode": "live", "guard_decision": "VETO",
+         "decision_reason": "fomo_veto", "limit_price": None, "filled_qty": 0.0, "protected_qty": 0.0,
+         "order_status": "VETOED", "fill_status": "UNFILLED", "protection_status": "NONE",
+         "signal_ms": NOW - 300_000, "expire_time_ms": None},
+    ]
+    p_pub = _build(guard_orders=guard_orders, public=True)
+    assert p_pub["summary"]["open_positions"] == 0
+    assert p_pub["summary"]["losses"] == 0
+    assert p_pub["execution_guard"]["counts"]["pending_limit"] == 1
+    assert p_pub["execution_guard"]["counts"]["vetoed"] == 1
+    assert "SIG1" not in repr(p_pub)
+    p_priv = _build(guard_orders=guard_orders, public=False)
+    assert p_priv["execution_guard"]["recent"][0]["signal_id"] == "SIG1"

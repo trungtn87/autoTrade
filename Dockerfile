@@ -9,6 +9,7 @@ RUN python -m pip install --disable-pip-version-check -r /app/requirements.txt
 COPY unified_app.py /app/unified_app.py
 # V3 live engine (five layers). The offline V3 research lab is not copied.
 COPY autotrade_v3/__init__.py /app/autotrade_v3/__init__.py
+COPY autotrade_v3/execution_guard/ /app/autotrade_v3/execution_guard/
 COPY autotrade_v3/live/ /app/autotrade_v3/live/
 COPY autotrade_v3/l2_core.py /app/autotrade_v3/l2_core.py
 # V3 Live Terminal (read-only dashboard over the autotrade_v3 tables; no V2 imports).
