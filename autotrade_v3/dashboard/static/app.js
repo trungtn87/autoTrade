@@ -119,20 +119,22 @@ function renderCombos(rows) {
   }
 }
 function renderGuardStatus(guard) {
-  if (!guard || !$('guard-mode-pill')) return;
-  const mode = String(guard.mode || (guard.enabled === false ? 'off' : 'unknown')).toUpperCase();
+  if (!$('guard-mode-pill')) return;
+  const mode = guard ? String(guard.mode || (guard.enabled === false ? 'off' : 'unknown')).toUpperCase() : '—';
   setText('guard-mode-pill', mode);
-  const sc = guard.strategy_counts || {};
+  const sc = guard?.strategy_counts || {};
   if (sc.M3 !== undefined) {
     setText('guard-strategy-counts', 'GUARD17 (M3:' + sc.M3 + ' · M2:' + sc.M2 + ' · M1:' + sc.M1 + ')');
   }
-  const c = guard.counts || {};
-  setText('guard-pending', c.pending_limit || 0);
-  setText('guard-wait', c.wait_confirm || 0);
-  setText('guard-filled', c.filled || 0);
-  setText('guard-expired', (c.expired || 0) + (c.invalidated || 0));
-  setText('guard-vetoed', c.vetoed || 0);
-  setText('guard-reconcile', c.reconciliation_required || 0);
+  const c = guard?.data_available === false ? null : guard?.counts;
+  for (const [id, key] of [
+    ['guard-pending', 'pending_limit'], ['guard-wait', 'wait_confirm'],
+    ['guard-filled', 'filled'], ['guard-expired', 'expired_or_invalidated'],
+    ['guard-vetoed', 'vetoed'], ['guard-cancelled', 'cancelled'],
+    ['guard-reconcile', 'reconciliation_required']
+  ]) {
+    if ($(id)) setText(id, c?.[key] ?? '—');
+  }
 }
 function monthParts(month) { const p = month.split('-').map(Number); return {year:p[0],month:p[1]}; }
 function monthShift(value, delta) {
@@ -294,6 +296,7 @@ async function loadSymbol() {
     if (token !== requestId) return;
     history = [];
     comboRows = [];
+    renderGuardStatus(null);
     window.PnlChart.render(history, symbol);
     emptyRow('combo-list', 7, 'Không đọc được dữ liệu.');
     emptyRow('history-list', 6, 'Không đọc được dữ liệu.');
