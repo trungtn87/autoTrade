@@ -1,0 +1,54 @@
+{
+  "execution_id": "V3PLUS43_GUARD17_20261129T010846Z",
+  "study": "V3_LAB_11_PLUS43_GUARD17_ALL_SIGNALS",
+  "version_tag": "PLUS43_GUARD17_V1",
+  "registry_hash": "7cb3fd6847929582052693a7d267cf0728efa165d2b0c733f093bdfc04ec749d",
+  "mode": "ALL_SIGNALS_PORTFOLIO",
+  "started_at": "2026-11-29T01:08:46.840655+00:00",
+  "finished_at": "2026-11-29T01:15:20.201187+00:00",
+  "elapsed_seconds": 393.36053252220154,
+  "dataset_hash": "a18fc2e1bf5985945fee6609847cce753cd319da74415dc23d4f4bae231487be",
+  "config_hash": "7c5377cdba41e34c4d11b4c513c35cb1d2b1232fa69d219a7721d8a920197138",
+  "registry_v2_1_sha256": "dd75bd5057168162d438912ffa25dda9b7f64970bfac417d65ebfc56053db312",
+  "cost_profiles_sha256": "afbd14fb9c30c1df3a441dcfe7595dd31b9b605bbc31c3c0eb8aa87eec91a114",
+  "simulator_version": "ExecutionGuard15m/GUARD17+UnifiedSimulator",
+  "git_head": "46be5dee17611fb0542e2d3b1471803391aa0167",
+  "git_branch": "fix/v3-lab-restore-original-dashboard-ui",
+  "window": {
+    "start": "2023-11-01",
+    "end_exclusive": "2026-11-01"
+  },
+  "initial_equity": 1000.0,
+  "notional_per_trade": 100.0,
+  "leverage": {
+    "BTC-USDT": 100,
+    "ETH-USDT": 50
+  },
+  "exit_mode": "100_HARD",
+  "ambiguity_policy": "CONSERVATIVE",
+  "accounting_all_pass": true,
+  "skipped_all_zero": true,
+  "any_rejected": false,
+  "output_files": {
+    "PORTFOLIO_SUMMARY_ALL_SIGNALS.csv": {
+      "sha256": "00ca8f68fa180c5bb8f49c38c8c22b40ff4d8862bc73e7e0427fe92923edfc0e",
+      "rows": 6
+    },
+    "PORTFOLIO_SPLITS_DEV_VAL_HOLDOUT.csv": {
+      "sha256": "f5e432cdc16ecbbc55b8ce1ca198ba24f6b1e60cb74236b4139cc654c120279c",
+      "rows": 9
+    },
+    "PORTFOLIO_YEARLY_ALL_SIGNALS.csv": {
+      "sha256": "7a33abff5bcb22566061e7ccf505a81b46f01427977dee4d7e60519041d6e7a4",
+      "rows": 9
+    },
+    "PER_COMBO_PLUS43_ALL_SIGNALS.csv": {
+      "sha256": "00a39062403b3edfd8b74afe09ae799dfb17ae3d6717e534877e6095ed5de48d",
+      "rows": 129
+    },
+    "DAILY_EQUITY_ALL_SIGNALS.csv": {
+      "sha256": "3958ae464159a8f836998d32dedfdd226d944864e1e43b5daa1aaca39f2fa58b",
+      "rows": 3288
+    }
+  }
+}
