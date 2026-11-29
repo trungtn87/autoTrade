@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import threading
 from decimal import Decimal
 from typing import Any
 
 from autotrade_v3.execution_guard import GUARD17_VERSION
+from autotrade_v3.l2_core import hard_tp_sl
 from .l3_execution import L3Executor, V3Signal
-from .l4_control import FILLED, TERMINAL_UNFILLED, UNKNOWN, ControlLog, L4Reader, extract_order, order_id_of
+from .l4_control import FILLED, TERMINAL_UNFILLED, UNKNOWN, ControlLog, L4Reader, OrderEvidence, extract_order, order_id_of
 from .sanitize import clean_text
 from .store import CLAIMED, GUARD_ACTIVE_STATUSES, ms_to_dt
 from .transport import BingXApiError
@@ -61,10 +63,6 @@ def _dict_to_sig(d: dict[str, Any]) -> V3Signal:
         spec_hash=d.get("spec_hash"),
         signal_variant=d.get("signal_variant"),
     )
-
-
-def _fmt_qty_dec(qty: Decimal) -> str:
-    return format(qty.normalize(), "f") if qty != 0 else "0"
 
 
 class L3LimitLifecycle:
@@ -222,6 +220,8 @@ class L3LimitLifecycle:
                     return
                 latest = self._get_row(sid) or row
                 expiry = int(latest.get("expire_time_ms") or 0)
+                if latest.get("raw_state", {}).get("entry_terminal_status"):
+                    return  # Entry already terminal; verify only, do not cancel again.
                 if (expiry and self.clock_ms() >= expiry) or latest.get("protection_status") == "FAILED":
                     self._cancel_locked(latest, target_terminal="EXPIRED" if expiry and self.clock_ms() >= expiry
                                         else "CANCELLED", reason="LIMIT_TTL_EXPIRED" if expiry and self.clock_ms() >= expiry
@@ -273,6 +273,11 @@ class L3LimitLifecycle:
         qty = round(float(self.settings.notional_usdt) / float(init.limit_price), 4)
         if qty <= 0 or self.clock_ms() >= int(init.expire_time_ms):
             return None
+        cfg = sig.case()
+        if cfg is None:
+            return None
+        tp, sl = hard_tp_sl(float(init.limit_price), 1 if sig.side.upper() == "BUY" else -1, cfg)
+        tp, sl = float(self.client.fmt_price(tp)), float(self.client.fmt_price(sl))
         row = {
             "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
             "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
@@ -285,7 +290,7 @@ class L3LimitLifecycle:
             "client_order_id": coid, "requested_qty": qty, "filled_qty": 0.0, "protected_qty": 0.0,
             "order_status": "CREATED", "fill_status": "UNFILLED", "protection_status": "NONE",
             "tp_pct": sig.tp_pct, "sl_pct": sig.sl_pct,
-            "raw_state": {"signal": _sig_to_dict(sig), "features": feat.to_dict(), "fill_steps": 0},
+            "raw_state": {"signal": _sig_to_dict(sig), "features": feat.to_dict(), "attached_tp": tp, "attached_sl": sl},
         }
         # Atomic durable claim, never an overwrite of an existing signal.
         if self.store.claim_guard_order(row) != CLAIMED:
@@ -334,13 +339,15 @@ class L3LimitLifecycle:
             return {"signal_id": sig.event_id, "order_status": "EXPIRED"}
         try:
             payload = self.client.place_limit_entry(
-                sig.symbol, sig.side.upper(), qty, limit_px, self.settings.leverage, client_order_id=coid
+                sig.symbol, sig.side.upper(), qty, limit_px, self.settings.leverage, client_order_id=coid,
+                tp_price=float(row["raw_state"]["attached_tp"]), sl_price=float(row["raw_state"]["attached_sl"]),
             )
             order = extract_order(payload)
             ex_oid = order_id_of(order) or None
             self._store_update(
                 sig.event_id,
-                {"exchange_order_id": ex_oid, "order_status": "PENDING_LIMIT"},
+                {"exchange_order_id": ex_oid, "order_status": "PENDING_LIMIT",
+                 "raw_state": {**row["raw_state"], "entry_ack": order}},
                 symbol=sig.symbol,
             )
             self._alert_guard("guard_limit_submitted", {
@@ -375,7 +382,7 @@ class L3LimitLifecycle:
         with self._key_lock(signal_id):
             return self._reconcile_locked(signal_id, submit_ms=submit_ms)
 
-    def _reconcile_locked(self, signal_id: str, *, submit_ms: int | None = None) -> dict[str, Any]:
+    def _reconcile_locked(self, signal_id: str, *, submit_ms: int | None = None, allow_partial_cancel: bool = True) -> dict[str, Any]:
         row = self._get_row(signal_id)
         if row is None:
             return {"signal_id": signal_id, "status": "NOT_IN_STORE"}
@@ -408,120 +415,89 @@ class L3LimitLifecycle:
             self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED"}, symbol=symbol)
             return {"signal_id": signal_id, "order_status": "RECONCILIATION_REQUIRED"}
 
-        # Check P0 filled quantity delta -> MUST protect immediately even on partial fill!
-        filled_dec = Decimal(str(ev.executed_qty_raw or ev.executed_qty or "0"))
-        prot_dec = Decimal(str(row.get("protected_qty") or "0"))
+        # Native TP/SL are submitted with Entry. A partial fill is exceptional:
+        # cancel the remaining Entry, then register the one final filled quantity.
+        filled = Decimal(ev.executed_qty_raw)
         raw_state = dict(row.get("raw_state") or {})
-        # Track attempted/settled tranches separately from confirmed protected qty.
-        handled_dec = Decimal(str(raw_state.get("handled_qty") or prot_dec))
-        delta_dec = filled_dec - handled_dec
-        fill_steps = int(raw_state.get("fill_steps") or 0)
-        prot_status = str(row.get("protection_status") or "NONE")
+        if ev.status == "PARTIALLY_FILLED" and filled > 0:
+            self._store_update(signal_id, {"order_status": "PARTIALLY_FILLED", "filled_qty": float(filled),
+                                          "actual_entry": ev.avg_price, "fill_status": "PARTIAL"}, symbol=symbol)
+            if allow_partial_cancel:
+                return self._cancel_locked(self._get_row(signal_id) or row, target_terminal="CANCELLED",
+                                           reason="LIMIT_PARTIAL_REMAINDER")
+            return {"signal_id": signal_id, "order_status": "PARTIALLY_FILLED"}
+        if ev.status not in TERMINAL_UNFILLED and ev.status != FILLED:
+            self._store_update(signal_id, {"order_status": "PENDING_LIMIT"}, symbol=symbol)
+            return {"signal_id": signal_id, "order_status": "PENDING_LIMIT"}
+        if filled <= 0:
+            if ev.status == FILLED:
+                self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED"}, symbol=symbol)
+                return {"signal_id": signal_id, "order_status": "RECONCILIATION_REQUIRED"}
+            terminal = "EXPIRED" if ev.status == "EXPIRED" else "CANCELLED"
+            self._store_update(signal_id, {"order_status": terminal, "fill_status": "UNFILLED"}, symbol=symbol)
+            return {"signal_id": signal_id, "order_status": terminal}
 
-        if delta_dec > Decimal("0") and (ev.avg_price <= 0 or self.executor is None):
-            self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED",
-                                          "filled_qty": float(filled_dec)}, symbol=symbol)
-            self.control.report("L3", "limit_fill_evidence_missing",
-                                "Positive fill without usable price/executor; protection not confirmed",
+        if self.executor is None or ev.avg_price <= 0 or not raw_state.get("attached_tp") or not raw_state.get("attached_sl"):
+            self.control.report("L3", "attached_evidence_missing", "Cannot verify native Limit protection evidence",
                                 symbol=symbol, event_id=signal_id)
+            self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED", "filled_qty": float(filled)}, symbol=symbol)
             return {"signal_id": signal_id, "order_status": "RECONCILIATION_REQUIRED"}
-        if delta_dec > Decimal("0") and self.executor is not None:
-            delta_str = _fmt_qty_dec(delta_dec)
-            raw_entry = {"guard_limit": True, "confirm": ev.as_dict(), "strategy": sig.identity()}
-            prot_res = self.executor.protect_limit_fill(
-                sig,
-                entry_order_id=ev.order_id or ex_oid,
-                client_order_id_val=str(coid or guard_client_order_id(signal_id)),
-                evidence=ev,
-                raw_entry=raw_entry,
-                delta_qty=delta_str,
-                step_index=fill_steps,
-            )
-            fill_steps += 1
-            raw_state["fill_steps"] = fill_steps
-            raw_state["handled_qty"] = str(filled_dec)
-            raw_state["last_protection_stage"] = str(prot_res.get("stage") or "")
-            raw_state["force_close_confirmed"] = bool(
-                ((prot_res.get("protection") or {}).get("force_close") or {}).get("confirmed")
-            )
-            sl_confirmed = ((prot_res.get("protection") or {}).get("sl") or {}).get("status") == "confirmed"
-            if prot_res.get("stage") == "protected":
-                prot_dec += delta_dec
-                prot_status = "CONFIRMED" if prot_dec == filled_dec else "FAILED"
-            elif sl_confirmed:
-                prot_dec += delta_dec
-                prot_status = "SL_ONLY_TP_MISSING" if prot_dec == filled_dec else "FAILED"
-                with self._lock:
-                    self._halted_strategies.add(skey)
-            else:
-                prot_status = "FAILED"
-                with self._lock:
-                    self._halted_strategies.add(skey)
 
-            if sl_confirmed:
-                self._store_update(
-                    signal_id,
-                    {
-                        "filled_qty": float(filled_dec),
-                        "protected_qty": float(prot_dec),
-                        "actual_entry": float(ev.avg_price),
-                        "protection_status": prot_status,
-                        "execution_latency_ms": (int(self.clock_ms()) - submit_ms) if submit_ms else row.get("execution_latency_ms"),
-                        "fill_status": "FILLED" if ev.status == FILLED else "PARTIAL",
-                        "raw_state": raw_state,
-                    },
-                    symbol=symbol,
-                )
-                if ev.status != FILLED:
-                    self._alert_guard("guard_partial_fill", {
-                        "signal_id": signal_id, "symbol": symbol, "combo": sig.combo_name,
-                        "side": sig.side, "guard_mode": "M3", "filled_qty": float(filled_dec),
-                        "actual_entry": ev.avg_price, "reason": "PARTIAL_FILL_PROTECTED",
-                    })
-                if prot_status != "CONFIRMED":
-                    self._alert_guard("guard_protection_error", {
-                        "signal_id": signal_id, "symbol": symbol, "combo": sig.combo_name,
-                        "side": sig.side, "guard_mode": "M3", "filled_qty": float(filled_dec),
-                        "reason": f"TP_INCOMPLETE:{prot_res.get('stage')}",
-                    })
-            else:
-                self._store_update(
-                    signal_id,
-                    {
-                        "filled_qty": float(filled_dec),
-                        "actual_entry": float(ev.avg_price),
-                        "protection_status": "FAILED",
-                        "fill_status": "FILLED" if ev.status == FILLED else "PARTIAL",
-                        "raw_state": raw_state,
-                    },
-                    symbol=symbol,
-                )
-                self._alert_guard("guard_protection_error", {
-                    "signal_id": signal_id, "symbol": symbol, "combo": sig.combo_name,
-                    "side": sig.side, "guard_mode": "M3", "filled_qty": float(filled_dec),
-                    "reason": f"PROTECTION_FAILED:{prot_res.get('stage')}",
-                })
+        legs = self._attached_legs(symbol, ev, raw_state.get("entry_ack") or {})
+        result = self.executor.record_attached_limit(
+            sig, evidence=ev, client_order_id_val=str(coid), tp_price=float(raw_state["attached_tp"]),
+            sl_price=float(raw_state["attached_sl"]), legs=legs, force_close_allowed=True)
+        stage = result.get("stage")
+        protection = result.get("protection") or {}
+        sl_ok = (protection.get("sl") or {}).get("status") == "confirmed"
+        closed = bool((protection.get("force_close") or {}).get("confirmed"))
+        proven = bool(result.get("persisted")) and (stage == "protected" or closed)
+        terminal = "FILLED" if ev.status == FILLED else ("EXPIRED" if ev.status == "EXPIRED" else "CANCELLED")
+        status = terminal if proven else "RECONCILIATION_REQUIRED"
+        if not proven:
+            with self._lock:
+                self._halted_strategies.add(skey)
+        self._store_update(signal_id, {"order_status": status, "filled_qty": float(filled),
+                                      "protected_qty": float(filled) if sl_ok else 0.0,
+                                      "actual_entry": ev.avg_price,
+                                      "fill_status": "FILLED" if ev.status == FILLED else "PARTIAL_CANCELLED",
+                                      "protection_status": "CONFIRMED" if stage == "protected" else (
+                                          "SL_ONLY_TP_MISSING" if sl_ok else "FAILED"),
+                                      "raw_state": {**raw_state, "entry_terminal_status": ev.status}},
+                           symbol=symbol)
+        return {"signal_id": signal_id, "order_status": status, "filled_qty": float(filled)}
 
-        if prot_status == "FAILED" and not raw_state.get("force_close_confirmed"):
-            self._store_update(signal_id, {"order_status": "RECONCILIATION_REQUIRED"}, symbol=symbol)
-            return {"signal_id": signal_id, "order_status": "RECONCILIATION_REQUIRED",
-                    "exchange_status": ev.status, "protection_status": prot_status}
-        if ev.status == FILLED and filled_dec > 0:
-            self._store_update(signal_id, {"order_status": "FILLED", "fill_status": "FILLED"}, symbol=symbol)
-            return {"signal_id": signal_id, "order_status": "FILLED", "filled_qty": float(filled_dec), "protection_status": prot_status}
-
-        if ev.status in TERMINAL_UNFILLED:
-            term = "EXPIRED" if ev.status == "EXPIRED" else "CANCELLED"
-            self._store_update(
-                signal_id,
-                {"order_status": term, "fill_status": "PARTIAL_CLOSED" if filled_dec > 0 else "UNFILLED"},
-                symbol=symbol,
-            )
-            return {"signal_id": signal_id, "order_status": term, "filled_qty": float(filled_dec)}
-
-        new_status = "PARTIALLY_FILLED" if filled_dec > 0 else "PENDING_LIMIT"
-        self._store_update(signal_id, {"order_status": new_status}, symbol=symbol)
-        return {"signal_id": signal_id, "order_status": new_status, "filled_qty": float(filled_dec)}
+    def _attached_legs(self, symbol: str, entry: OrderEvidence, ack: dict) -> dict[str, OrderEvidence]:
+        """Use explicit exchange child IDs/parent links only. Never match by price or quantity."""
+        ids: dict[str, set[str]] = {"sl": set(), "tp": set()}
+        for source in (entry.order, ack):
+            for kind, field in (("sl", "stopLoss"), ("tp", "takeProfit")):
+                obj = source.get(field)
+                if isinstance(obj, str):
+                    try:
+                        obj = json.loads(obj)
+                    except (ValueError, TypeError):
+                        obj = None
+                if isinstance(obj, dict):
+                    oid = order_id_of(obj)
+                    if oid and oid != entry.order_id:
+                        ids[kind].add(oid)
+        if any(not found for found in ids.values()):
+            try:
+                rows = self.client.get_open_orders(symbol)
+            except Exception:
+                rows = []
+            for row in rows:
+                # Accept an explicit parent identifier if present; no fuzzy association.
+                parent = str(row.get("parentOrderId") or row.get("parentOrderID") or "")
+                if parent != entry.order_id:
+                    continue
+                kind = {"STOP_MARKET": "sl", "TAKE_PROFIT_MARKET": "tp"}.get(str(row.get("type")))
+                oid = order_id_of(row)
+                if kind and oid and oid != entry.order_id:
+                    ids[kind].add(oid)
+        return {kind: self.reader.confirm_order(symbol, order_id=next(iter(found)))
+                for kind, found in ids.items() if len(found) == 1}
 
     def _cancel_and_reconcile(self, row: dict[str, Any], *, target_terminal: str, reason: str) -> dict[str, Any]:
         """Cancel resting M3 limit order and ALWAYS query BingX to resolve any cancel/fill race."""
@@ -549,7 +525,7 @@ class L3LimitLifecycle:
                                 f"Hủy Limit ({reason}) gặp phản hồi: {exc}; kiểm tra fill trước khi kết thúc",
                                 symbol=symbol, event_id=sid)
 
-        rec = self.reconcile_order(sid)
+        rec = self._reconcile_locked(sid, allow_partial_cancel=False)
         latest = self._get_row(sid) or row
         if rec.get("order_status") in ("CANCELLED", "EXPIRED"):
             filled_qty = float(latest.get("filled_qty") or 0.0)
