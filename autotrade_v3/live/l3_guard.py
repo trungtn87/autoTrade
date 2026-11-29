@@ -37,10 +37,10 @@ from .l4_control import ControlLog, L4Reader
 from .l3_execution import L3Executor, V3Signal
 from .store import ms_to_dt
 
-log = logging.getLogger("autotrade_v3.l3_guard")
-
 from .l3_limit import L3LimitLifecycle, M3_TERMINAL_STATES, _dict_to_sig, _sig_to_dict
 from .l3_limit import guard_client_order_id as guard_client_order_id
+
+log = logging.getLogger("autotrade_v3.l3_guard")
 
 
 class ExecutionGuardLive:
@@ -163,12 +163,14 @@ class ExecutionGuardLive:
             self.control.report("L3", "guard_db_upsert", f"Không lưu được execution_guard_orders: {exc}",
                                 symbol=row.get("symbol"), event_id=row.get("signal_id"))
 
-    def _store_update(self, signal_id: str, fields: dict[str, Any], *, symbol: str | None = None) -> None:
+    def _store_update(self, signal_id: str, fields: dict[str, Any], *, symbol: str | None = None) -> bool:
         try:
             self.store.update_guard_order(signal_id, fields)
+            return True
         except Exception as exc:
             self.control.report("L3", "guard_db_update", f"Không cập nhật được execution_guard_orders: {exc}",
                                 symbol=symbol, event_id=signal_id)
+            return False
 
     def _alert_guard(self, kind: str, row: dict[str, Any]) -> None:
         if self.alert is not None and hasattr(self.alert, "guard_event"):
@@ -379,7 +381,7 @@ class ExecutionGuardLive:
                 if not self.enabled or self.execution_mode == "off" or halted:
                     self._store_update(sid, {"order_status": "CANCELLED", "decision_reason": "M2_BLOCKED_AT_CONFIRM"}, symbol=sym)
                     continue
-                self._store_update(sid, {
+                persisted = self._store_update(sid, {
                     "order_status": "FILLED",
                     "guard_decision": "COOLDOWN_CONFIRMED",
                     "decision_reason": m2.reason if eff_now != "M0" else "M2_CONFIRMED_PASSTHROUGH",
@@ -387,7 +389,7 @@ class ExecutionGuardLive:
                     "fill_status": "DELEGATED_L3",
                     "protection_status": "DELEGATED_L3",
                 }, symbol=sym)
-                if self.executor is not None:
+                if persisted and self.executor is not None:
                     self.executor.submit(sig)
                 continue
 
