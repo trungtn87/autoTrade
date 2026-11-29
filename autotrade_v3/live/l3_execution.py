@@ -176,8 +176,9 @@ class L3Executor:
         try:
             claim = self.store.claim_execution({**out, "event_id": sig.event_id})
         except Exception as exc:
-            self._report(sig, "db_claim", f"Không ghi được execution_orders trước khi gửi Entry; KHÔNG gửi Entry: {exc}")
-            return {**out, "stage": "entry_db_blocked"}
+            claim = CLAIMED  # preserve existing independent Market execution policy
+            self._pending_claims[sig.event_id] = {**out, "event_id": sig.event_id}
+            self._report(sig, "db_claim", f"Không ghi được execution_orders trước khi gửi Entry (vẫn gửi Entry): {exc}")
         if claim == EXISTS:
             self._report(sig, "dedupe", "execution_orders đã có event/clientOrderId này; không gửi Entry lần 2",
                          code="DUPLICATE_EVENT", details={"client_order_id": coid})
