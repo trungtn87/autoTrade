@@ -120,7 +120,7 @@ function renderCombos(rows) {
 }
 function renderGuardStatus(guard) {
   if (!guard || !$('guard-mode-pill')) return;
-  const mode = String(guard.mode || (guard.enabled === false ? 'off' : 'shadow')).toUpperCase();
+  const mode = String(guard.mode || (guard.enabled === false ? 'off' : 'unknown')).toUpperCase();
   setText('guard-mode-pill', mode);
   const sc = guard.strategy_counts || {};
   if (sc.M3 !== undefined) {
