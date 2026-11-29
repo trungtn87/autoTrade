@@ -118,22 +118,6 @@ function renderCombos(rows) {
     body.append(tr);
   }
 }
-function renderGuardStatus(guard) {
-  if (!guard || !$('guard-mode-pill')) return;
-  const mode = String(guard.mode || (guard.enabled === false ? 'off' : 'shadow')).toUpperCase();
-  setText('guard-mode-pill', mode);
-  const sc = guard.strategy_counts || {};
-  if (sc.M3 !== undefined) {
-    setText('guard-strategy-counts', 'GUARD17 (M3:' + sc.M3 + ' · M2:' + sc.M2 + ' · M1:' + sc.M1 + ')');
-  }
-  const c = guard.counts || {};
-  setText('guard-pending', c.pending_limit || 0);
-  setText('guard-wait', c.wait_confirm || 0);
-  setText('guard-filled', c.filled || 0);
-  setText('guard-expired', (c.expired || 0) + (c.invalidated || 0));
-  setText('guard-vetoed', c.vetoed || 0);
-  setText('guard-reconcile', c.reconciliation_required || 0);
-}
 function monthParts(month) { const p = month.split('-').map(Number); return {year:p[0],month:p[1]}; }
 function monthShift(value, delta) {
   const {year, month} = monthParts(value);
@@ -276,7 +260,6 @@ async function loadSymbol() {
       valid(row.entry_ms || row.exit_ms));
     comboRows = data.theory?.combos || [];
     renderCombos(comboRows);
-    renderGuardStatus(data.execution_guard);
     window.PnlChart.render(history, symbol);
     const months = history.map(tradeDate).filter(Boolean).sort();
     if (months.length) firstMonth = months[0].slice(0, 7);
