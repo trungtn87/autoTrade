@@ -81,6 +81,15 @@ class GuardFakeBingX(FakeBingX):
             raise RuntimeError("ReadTimeout after BingX accepted & filled LIMIT")
         return {"code": 0, "data": {"order": {"orderId": order["orderId"], "clientOrderId": client_order_id}}}
 
+    def cancel_order(self, symbol, order_id=None, client_order_id=None):
+        # A partially filled LIMIT may cancel its remaining unfilled quantity.
+        oid = order_id or self.by_client.get(client_order_id or "")
+        order = self.orders.get(str(oid))
+        if order and order["status"] == "PARTIALLY_FILLED" and getattr(self, "cancel_mode", "ok") == "ok":
+            order["status"] = "CANCELED"
+            return {"code": 0, "data": {"order": {"orderId": str(oid), "status": "CANCELED"}}}
+        return super().cancel_order(symbol, order_id=oid, client_order_id=client_order_id)
+
     def simulate_limit_fill(self, oid: str, *, executed_qty: str, avg_price: str, status: str = "FILLED") -> None:
         o = self.orders[oid]
         o["executedQty"] = executed_qty
@@ -577,3 +586,65 @@ def test_orphan_protection_halt_peer_isolation_and_safe_rollback() -> None:
     if t_ov is not None:
         t_ov.join(timeout=5)
     assert len(client_ov.entry_posts) == 1 and len(client_ov.limit_posts) == 0
+
+
+@pytest.mark.parametrize("failure", ["claim_guard_order", "upsert_guard_order", "update_guard_order", "load_active_guard_orders"])
+def test_limit_no_post_if_database_admission_fails(failure: str) -> None:
+    _, reg, store, client, _, guard, _ = _make_guard_env()
+    df = _make_m15_df(40, fomo_last_bar=True)
+    sig = _sig_for(reg, "BTC-USDT", 101, close_ms=int(df["close_time"].iloc[-1]))
+    store.fail.add(failure)
+    thread = guard.submit(sig, candles_df=df)
+    if thread:
+        thread.join(timeout=5)
+    assert client.limit_posts == []
+    assert client.entry_posts == []
+
+
+def test_market_no_post_if_db_claim_fails() -> None:
+    _, reg, store, client, executor, _, _ = _make_guard_env()
+    store.fail.add("claim_execution")
+    result = executor.execute(_sig_for(reg, "BTC-USDT", 104))
+    assert result["stage"] == "entry_db_blocked"
+    assert client.entry_posts == []
+
+
+def test_limit_monitor_protects_between_candles_and_does_not_duplicate() -> None:
+    import time
+    _, reg, store, client, _, guard, _ = _make_guard_env()
+    df = _make_m15_df(40, fomo_last_bar=True)
+    sig = _sig_for(reg, "BTC-USDT", 101, close_ms=int(df["close_time"].iloc[-1]))
+    thread = guard.submit(sig, candles_df=df)
+    assert thread is not None
+    thread.join(timeout=5)
+    monitor = guard.limit_lifecycle
+    monitor.start()
+    try:
+        client.simulate_limit_fill(client.last_limit_oid, executed_qty="0.2",
+                                   avg_price=client.limit_posts[0]["price"], status="PARTIALLY_FILLED")
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if float(store.get_guard_order(sig.event_id).get("protected_qty", 0)) == 0.2:
+                break
+            time.sleep(0.01)
+        assert float(store.get_guard_order(sig.event_id)["protected_qty"]) == 0.2
+        guard.reconcile_order(sig.event_id)
+        guard.reconcile_order(sig.event_id)
+        assert len(client.order_posts) == 2
+    finally:
+        monitor.stop()
+
+
+def test_cancel_unknown_remains_reconcilable() -> None:
+    _, reg, store, client, _, guard, now = _make_guard_env()
+    df = _make_m15_df(40, fomo_last_bar=True)
+    sig = _sig_for(reg, "BTC-USDT", 101, close_ms=int(df["close_time"].iloc[-1]))
+    thread = guard.submit(sig, candles_df=df)
+    assert thread is not None
+    thread.join(timeout=5)
+    client.cancel_mode = "lost_not_applied"
+    client.get_mode = "error"
+    now[0] = int(store.get_guard_order(sig.event_id)["expire_time_ms"]) + 1000
+    guard.on_closed_candle("BTC-USDT", df)
+    assert store.get_guard_order(sig.event_id)["order_status"] == "RECONCILIATION_REQUIRED"
+    assert len(store.load_active_guard_orders()) == 1
