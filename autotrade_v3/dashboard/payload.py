@@ -7,6 +7,7 @@ finance row says ``is_fully_closed``. Open positions are filled entries without 
 from __future__ import annotations
 
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any
 
 from autotrade_v3.execution_guard import GUARD17_MODES
@@ -131,9 +132,13 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
     }
 
     def public_or_full(rows: list[dict], fields: tuple[str, ...]) -> list[dict]:
-        if not public:
-            return rows
-        return [{k: r.get(k) for k in fields} for r in rows]
+        # PostgreSQL NUMERIC arrives as Decimal. JSONResponse cannot encode
+        # Decimal directly (including on the first real Guard record).
+        selected = rows if not public else [{k: r.get(k) for k in fields} for r in rows]
+        return [
+            {k: float(v) if isinstance(v, Decimal) else v for k, v in row.items()}
+            for row in selected
+        ]
 
     health = {
         "candles": [{"symbol": s, "last_close_ms": ms} for s, ms in sorted(candle_last_close.items())],
