@@ -122,3 +122,18 @@ def test_execution_guard_counts_do_not_pollute_open_positions_or_losses() -> Non
     assert "SIG1" not in repr(p_pub)
     p_priv = _build(guard_orders=guard_orders, public=False)
     assert p_priv["execution_guard"]["recent"][0]["signal_id"] == "SIG1"
+
+
+def test_execution_guard_dashboard_mode_matches_engine_configuration(monkeypatch) -> None:
+    from autotrade_v3.live.config import V3Settings
+
+    monkeypatch.delenv("V3_EXECUTION_GUARD_MODE", raising=False)
+    monkeypatch.delenv("V3_EXECUTION_GUARD_ENABLED", raising=False)
+    assert _build()["execution_guard"]["mode"] == V3Settings().execution_guard_mode == "live"
+    for mode in ("shadow", "off", "live"):
+        monkeypatch.setenv("V3_EXECUTION_GUARD_MODE", mode)
+        assert _build()["execution_guard"]["mode"] == mode
+    monkeypatch.setenv("V3_EXECUTION_GUARD_MODE", "invalid")
+    assert _build()["execution_guard"]["mode"] == "live"
+    monkeypatch.setenv("V3_EXECUTION_GUARD_ENABLED", "false")
+    assert _build()["execution_guard"]["mode"] == "off"

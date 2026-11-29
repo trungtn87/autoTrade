@@ -7,10 +7,10 @@ finance row says ``is_fully_closed``. Open positions are filled entries without 
 from __future__ import annotations
 
 from collections import defaultdict
-import os
 from typing import Any
 
 from autotrade_v3.execution_guard import GUARD17_MODES
+from autotrade_v3.live.config import V3Settings
 
 PUBLIC_TRADE_FIELDS = ("symbol", "combo", "side", "entry_ms", "exit_ms", "close_type", "net_pnl", "roi_pct")
 PUBLIC_OPEN_FIELDS = ("symbol", "combo", "side", "entry_ms", "avg_price", "qty", "sl", "tp")
@@ -158,9 +158,9 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
         "total": len(guard_rows),
         "shadow": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "shadow"),
         "live": sum(1 for g in guard_rows if str(g.get("execution_mode") or "").lower() == "live"),
-        "pending_limit": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"PENDING_LIMIT", "PARTIAL_FILL"}),
+        "pending_limit": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"CREATED", "SUBMITTED", "PENDING_LIMIT", "PARTIAL_FILL", "PARTIALLY_FILLED", "CANCEL_REQUESTED"}),
         "wait_confirm": sum(1 for g in guard_rows if str(g.get("order_status") or "") == "WAIT_CONFIRM"),
-        "filled": sum(1 for g in guard_rows if str(g.get("fill_status") or "") in {"FILLED", "PARTIAL"}),
+        "filled": sum(1 for g in guard_rows if str(g.get("fill_status") or "") in {"FILLED", "PARTIAL", "PARTIAL_CANCELLED", "PARTIAL_CLOSED"}),
         "expired": sum(1 for g in guard_rows if str(g.get("order_status") or "") in {"EXPIRED", "STALE_EXPIRED"}),
         "invalidated": sum(
             1 for g in guard_rows
@@ -179,11 +179,13 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
         ),
     }
     guard_recent = public_or_full(guard_rows[:100], PUBLIC_GUARD_FIELDS)
-    guard_enabled = os.getenv("V3_EXECUTION_GUARD_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    # Read the same configuration as the Engine, without accessing its runtime or BingX.
+    settings = V3Settings()
+    guard_enabled = settings.execution_guard_enabled
+    configured_mode = settings.execution_guard_mode
     guard_mode_cfg = (
-        os.getenv("V3_EXECUTION_GUARD_MODE", "shadow").strip().lower()
-        if guard_enabled else "off"
-    )
+        configured_mode if configured_mode in {"live", "shadow", "off"} else "live"
+    ) if guard_enabled else "off"
     strategy_mode_counts = {
         "M3": sum(1 for m in GUARD17_MODES.values() if m == "M3"),
         "M2": sum(1 for m in GUARD17_MODES.values() if m == "M2"),
