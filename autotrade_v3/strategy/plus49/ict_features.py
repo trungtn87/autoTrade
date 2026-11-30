@@ -247,6 +247,7 @@ def classify_signal_features(
     known = m15 is not None and h1 is not None and h4 is not None
     if not known:
         return {"signal_id": signal.signal_id, "M0": "SUPPORTIVE", **{f"M{i}": "UNKNOWN" for i in range(1, 13)}}
+    assert m15 is not None and h1 is not None and h4 is not None
 
     structure_support = (h1.structure_dir > 0 and h4.structure_dir >= 0) if bull else (h1.structure_dir < 0 and h4.structure_dir <= 0)
     structure_conflict = (h1.structure_dir < 0 and h4.structure_dir < 0) if bull else (h1.structure_dir > 0 and h4.structure_dir > 0)
