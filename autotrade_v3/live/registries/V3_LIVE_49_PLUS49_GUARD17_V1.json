@@ -6,7 +6,7 @@
   "parent_source": {
     "strategy": "PLUS49_GUARD17",
     "lab_baseline": "research/v3_plus49_official/RUN_MANIFEST.json",
-    "lab_source_commit": "4dd2e7f",
+    "lab_source_commit": "1a32288",
     "guard_policy": "PLUS43_GUARD17 unchanged for the inherited 43; six ICT additions are M0",
     "rollback_registry": "V3_LIVE_44_PLUS43_GUARD17_V1"
   },
