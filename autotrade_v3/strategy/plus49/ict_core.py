@@ -25,8 +25,7 @@ from .ict_features import (
     _confirmed_pivots,
     compute_timeframe_features,
 )
-from autotrade_v3.engine.signal_engine import Signal
-from autotrade_v3.strategy_core.api import ExitPolicy
+from .models import ExitPolicy, Signal
 
 STRATEGIES: list[tuple[int, str]] = [
     (1, "ICT01_2022_MODEL"),

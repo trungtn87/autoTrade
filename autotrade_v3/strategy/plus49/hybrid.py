@@ -7,8 +7,7 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-from autotrade_v3.engine.signal_engine import Signal
-from autotrade_v3.strategy_core.api import ExitPolicy
+from .models import ExitPolicy, Signal
 from .ict_core import StrategyLabConfig
 
 HYBRID_STRATEGIES: list[tuple[int, str]] = [

@@ -12,8 +12,6 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
-from autotrade_v3.engine.signal_engine import Signal
-
 from .hybrid import (
     generate_hybrid_setups,
     generate_ict07_accum_model,
@@ -25,6 +23,7 @@ from .ict_core import (
     setups_to_signals,
 )
 from .indicators import compute_hybrid_features
+from .models import Signal
 
 PLUS49_VERSION = "PLUS49_GUARD17_V1"
 PROVIDER = "PLUS49_ICT_V1"

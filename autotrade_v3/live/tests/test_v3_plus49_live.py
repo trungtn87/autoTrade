@@ -18,6 +18,8 @@ from autotrade_v3.live.strategy_registry import (
     load_registry,
 )
 from autotrade_v3.strategy.plus49.runtime import generate_plus49_ict_signals
+from autotrade_v3.strategy.plus49.models import ExitPolicy as Plus49ExitPolicy
+from autotrade_v3.strategy_core.api import ExitPolicy as ResearchExitPolicy
 
 
 def _frame(size: int = 3400) -> pd.DataFrame:
@@ -51,6 +53,11 @@ def test_plus49_registry_composes_unchanged_parent_and_six_m0() -> None:
     additions = [c for c in plus49.combos if c.signal_variant == "PLUS49_ICT"]
     assert [c.combo_id for c in additions] == [49001, 49002, 49003, 49004, 49005, 49006]
     assert all(c.guard_mode == "M0" and c.exit_mode == "STRUCTURE_FIXED_RR" for c in additions)
+
+
+def test_production_exit_policy_contract_matches_research_hash() -> None:
+    kwargs = {"tp_pct": 0.02, "sl_pct": 0.01, "split_legs": False, "leg_weights": (1.0,)}
+    assert Plus49ExitPolicy(**kwargs).get_policy_hash() == ResearchExitPolicy(**kwargs).get_policy_hash()
 
 
 def test_l2_uses_direct_latest_closed_m15_and_stable_identity(monkeypatch) -> None:
