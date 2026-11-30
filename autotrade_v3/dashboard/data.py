@@ -82,17 +82,19 @@ def load_snapshot(engine) -> dict:
             FROM {SCHEMA}.candles WHERE timeframe = '15m' GROUP BY symbol""")
         try:
             guard_orders = _rows(conn, f"""
-                SELECT signal_id, strategy_key, symbol, combo_name, side,
-                       guard_mode, execution_mode, guard_decision, decision_reason,
-                       limit_price, requested_qty, filled_qty, protected_qty,
-                       actual_entry, order_status, fill_status, protection_status,
-                       (EXTRACT(EPOCH FROM signal_time) * 1000)::bigint AS signal_ms,
-                       expire_time_ms
-                FROM {SCHEMA}.execution_guard_orders
-                ORDER BY id DESC LIMIT 200""")
+                SELECT g.signal_id, g.strategy_key, g.symbol, g.combo_name, g.side,
+                       g.guard_mode, g.execution_mode, g.guard_decision, g.decision_reason,
+                       g.limit_price, g.requested_qty, g.filled_qty, g.protected_qty,
+                       g.actual_entry, g.order_status, g.fill_status, g.protection_status,
+                       (EXTRACT(EPOCH FROM g.signal_time) * 1000)::bigint AS signal_ms,
+                       g.expire_time_ms,
+                       CASE WHEN e.entry_order_id IS NOT NULL THEN e.executed_qty END AS entry_filled_qty
+                FROM {SCHEMA}.execution_guard_orders g
+                LEFT JOIN {SCHEMA}.execution_orders e ON e.event_id = g.signal_id
+                ORDER BY g.id DESC""")
         except Exception:
             # Backward-compatible before migration runs in older DB instances.
-            guard_orders = []
+            guard_orders = None  # unavailable is not a verified zero
     return {
         "now_ms": now_ms,
         "orders": orders,

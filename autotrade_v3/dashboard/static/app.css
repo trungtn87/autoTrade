@@ -332,6 +332,8 @@ footer p{margin:6px 0 0}
 .guard-counts-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .guard-counts-grid>div{border:1px solid #2b3d54;border-radius:10px;background:#101a2d;padding:10px 8px;text-align:center}
 .guard-counts-grid small{display:block;font-size:10px;color:#98aac1;margin-bottom:4px}
+.guard-reconcile-line{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 0;color:#98aac1;font-size:12px}
+.guard-reconcile-line strong{color:#eef5ff;font-variant-numeric:tabular-nums}
 .guard-counts-grid strong{font-size:17px;font-variant-numeric:tabular-nums;color:#eef5ff}
 @media(max-width:640px){.guard-counts-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){
