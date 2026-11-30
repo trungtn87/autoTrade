@@ -1,0 +1,73 @@
+{
+  "status": "OFFICIAL_BASELINE",
+  "version": "PLUS49_GUARD17_V1",
+  "portfolio": "P3_PLUS49_GUARD17",
+  "supersedes": "PLUS43_GUARD17_V1",
+  "owner_decision_date": "2026-11-30",
+  "research_git_commit": "b69b95438e9cc8badf7766d1ae258316a1fbae7e",
+  "source_artifacts": {
+    "FROZEN_CONFIG.json": "912a915b8a0505491d724ca2fd35b934bf0197b6e044e47dc516d258cddfa933",
+    "FORWARD_NOVEMBER_2026.csv": "37a49f7ef2aeef3471b206d47c2280ca5a3e1ab713f673866687458029d2136a",
+    "FORWARD_TRADE_LEDGER.parquet": "ea0ba15f990fbd2dc54a892e09dd529b64128ac587df10d6d031973c12b4ff51",
+    "GATE_PORTFOLIO_TRADES.parquet": "b0e9560c5a83cd6b22b25021fa41b2d8430a9c964b08db337d715748c0c07954",
+    "GUARD_MODE_COMPARISON_RAW_588.csv": "8e0b14aef8dc7c2df27a32afe611088c53e7a9543a4e6a71f8280560df4277ca",
+    "L2_INDICATOR_PARITY.csv": "d80ddf36e973131d7d1f8b08258be9480293448d3c65ae999762e5eb68fcba29",
+    "L2_ROLLING_SIGNAL_PARITY.csv": "95e36c0895851a8553766b1095f3290929cbd7a70063ecfe776cc65b335b1b0b",
+    "PORTFOLIO_COMPARISON.csv": "cf46ba451476207bc1a8cc238dfcff1e934225e21e107611f7240013acafdeea",
+    "RESEARCH_REGISTRY_49.csv": "232e63c6ff5869d55e62cc08f50dc7c11e3bed671fa8de4d99cc8ef1f47f2542",
+    "SIGNAL_LEDGER.parquet": "2d31d71992dcac8344654490b28da8df1e6bd480e898070a357ce08eefb5aac2",
+    "YEARLY_BREAKDOWN.csv": "77f21d4ec7b7b7d9f13d399eb4684e469a1628b9a65aa16a17c0b64c66465569"
+  },
+  "registry_sha256": "cd034d733fd17aec47fddda8b458a5d1204b5cec6bbf6d821ad1815c4efc1564",
+  "accounting_all_pass": true,
+  "output_files": {
+    "BACKTEST_REFERENCE.json": {
+      "sha256": "d73d857f34f018ee73f992c811e1f576ead3371715407524d42f4c862aa1305c",
+      "rows": null
+    },
+    "CUMULATIVE_PNL.csv": {
+      "sha256": "b376a04ab3990bce11161fee4c449bd713fa471df1f9ca8198ceececae13b1e6",
+      "rows": 15780
+    },
+    "FORWARD_SELECTED.csv": {
+      "sha256": "fe2f4ccdbe442be5b59edf22f2d3d2b08bbe1fe750bb9e961eaae3ffa242e669",
+      "rows": 150
+    },
+    "FROZEN_CONFIG.json": {
+      "sha256": "bc11e83f270acb25b6c218f7b2fcf8b9b8c130bc6ebe1a02805c2ade8012a553",
+      "rows": null
+    },
+    "historical_PLUS43_REFERENCE.json": {
+      "sha256": "b528ad3f6c7da9afd589d7ac0dae03dc40bb478d60cd75e5234931efec49fe79",
+      "rows": null
+    },
+    "L2_INDICATOR_PARITY.csv": {
+      "sha256": "d80ddf36e973131d7d1f8b08258be9480293448d3c65ae999762e5eb68fcba29",
+      "rows": 14
+    },
+    "L2_ROLLING_SIGNAL_PARITY.csv": {
+      "sha256": "95e36c0895851a8553766b1095f3290929cbd7a70063ecfe776cc65b335b1b0b",
+      "rows": 5
+    },
+    "PER_STRATEGY.csv": {
+      "sha256": "5aaa1c14b9c845abfa2148949c190f70141685beba3702a3c72102a268758fe3",
+      "rows": 147
+    },
+    "PORTFOLIO_SUMMARY.csv": {
+      "sha256": "71a1d9b9a088e34de6d63032e3a542abda559ebe95590a2708ecae79319a881a",
+      "rows": 3
+    },
+    "REGISTRY_49.csv": {
+      "sha256": "cd034d733fd17aec47fddda8b458a5d1204b5cec6bbf6d821ad1815c4efc1564",
+      "rows": 49
+    },
+    "TRADE_LEDGER_PLUS49.parquet": {
+      "sha256": "821018f3e0392c7a63e06c48e0ca9e405927257c03bc8f71146334b41900e266",
+      "rows": 22215
+    },
+    "YEARLY_STRATEGY.csv": {
+      "sha256": "ca163c697a2b2a2e5200e911cd07de41a2d850df46d4d01f604b7dcd4c63e5f3",
+      "rows": 546
+    }
+  }
+}

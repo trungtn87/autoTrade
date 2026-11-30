@@ -1,0 +1,30 @@
+{
+  "version": "PLUS49_GUARD17_V1",
+  "supersedes": "PLUS43_GUARD17_V1",
+  "strategy_input": "DIRECT_CLOSED_M15",
+  "rolling_window_bars": 3400,
+  "mode": "ALL_SIGNALS_PORTFOLIO",
+  "allow_multiple_per_combo": true,
+  "strategy_count": 49,
+  "symbol_counts": {
+    "BTC-USDT": 21,
+    "ETH-USDT": 28
+  },
+  "guard_counts": {
+    "M0": 32,
+    "M1": 4,
+    "M2": 6,
+    "M3": 7
+  },
+  "new_strategy_exit": {
+    "mode": "E2_STRUCTURE_FIXED_RR",
+    "sl_buffer_atr": 0.25,
+    "rr_ratio": 2.0
+  },
+  "initial_equity_usd": 1000.0,
+  "notional_per_trade_usd": 100.0,
+  "leverage": {
+    "BTC-USDT": 100,
+    "ETH-USDT": 50
+  }
+}
