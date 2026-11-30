@@ -109,6 +109,27 @@ or rollback.
 
 ## Required cutover checks
 
+### PLUS49_GUARD17 cutover (2026-11-30)
+
+`V3_LIVE_49_PLUS49_GUARD17_V1` is the production default. It composes the
+unchanged 43-strategy `V3_LIVE_44_PLUS43_GUARD17_V1` registry with six frozen
+direct-M15 ICT strategies (`49001..49006`). The resulting registry must report
+49 strategies (BTC 21 / ETH 28) and Guard counts M0=32, M1=4, M2=6, M3=7.
+All six additions are M0 and use a structure SL that already contains the
+single 0.25 ATR buffer; L3 preserves that absolute SL and computes TP at RR 2
+from the real fill. The rollback value is
+`V3_STRATEGY_REGISTRY=V3_LIVE_44_PLUS43_GUARD17_V1`.
+
+This release requires no database migration. Before promotion, record the
+current deployed SHA, health/status payload, existing positions, protective
+orders, and pending Guard M2/M3 orders. A deployment must not cancel, recreate,
+or reinterpret any of them. Deploy only the reviewed `main` merge SHA, with one
+writer and no synthetic trade. After promotion verify the exact SHA, 49-strategy
+registry/hash, both independent candle streams, L1/L2/L3 health, Guard pending
+orders, public dashboard, and unchanged existing position/protection evidence.
+If any check fails, restore the previous image/SHA (and, if needed, the rollback
+registry variable) without deleting runtime rows or exchange-native protection.
+
 1. **Before starting this new writer:** stop and disable every older BingX
    trading writer (including suspended Render services that might restart).
    Take care with host rolling deployments: two overlapping engine processes

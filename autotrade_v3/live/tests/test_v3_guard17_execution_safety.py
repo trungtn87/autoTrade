@@ -34,6 +34,7 @@ from autotrade_v3.live.strategy_registry import (
     DEFAULT_REGISTRY,
     REGISTRY_PLUS43_GUARD17,
     REGISTRY_PLUS43_V2_1,
+    REGISTRY_PLUS49_GUARD17,
     load_registry,
 )
 from autotrade_v3.live.tests.fakes import PRICE, FakeBingX, RecordingSender
@@ -256,7 +257,7 @@ def _sig_for(reg, symbol: str, combo: int, side: str = "BUY", close_ms: int | No
 # 1 & 2. Registry invariants, canonical keys, L2 spec hash preservation
 # ------------------------------------------------------------------
 def test_registry_43_17_26_invariants_and_l2_signal_spec_unchanged() -> None:
-    assert DEFAULT_REGISTRY == REGISTRY_PLUS43_GUARD17
+    assert DEFAULT_REGISTRY == REGISTRY_PLUS49_GUARD17
     reg_g17 = load_registry(REGISTRY_PLUS43_GUARD17)
     reg_old = load_registry(REGISTRY_PLUS43_V2_1)
     assert len(reg_g17.combos) == 43

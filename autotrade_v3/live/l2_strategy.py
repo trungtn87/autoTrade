@@ -1,7 +1,7 @@
-"""L2 STRATEGY: run the active registry (``V3_LIVE_23_LAB_11_V1``); persist and hand off every signal.
+"""L2 STRATEGY: run the active frozen registry; persist and hand off every signal.
 
 The signals come from the flat lab module ``autotrade_v3.live.l2_lab10`` (V3_LAB_10@10.0.0) through
-``l2_lab5.Lab5Engine``. This module only converts its output, stores the 9 agreed fields in
+``l2_lab5.Lab5Engine`` (including direct-M15 PLUS49 ICT dispatch). This module stores the 9 agreed fields in
 ``strategy_signals`` and dispatches to L3 (execution). L5 emits a signal-only note when execution is disabled;
 live execution emits only the BingX-confirmed L3 result. No SMC/AI/extra condition is added here.
 """
