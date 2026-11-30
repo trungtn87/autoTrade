@@ -1,4 +1,4 @@
-"""NinLab Terminal One-Page Lab Dashboard (read-only: PLUS44 ALL_SIGNALS_PORTFOLIO + Live Reconcile 17a).
+"""NinLab Terminal One-Page Lab Dashboard (read-only: PLUS49 ALL_SIGNALS_PORTFOLIO + Live Reconcile 17a).
 
 NGOẠI LỆ CÓ CHỦ Ý CỦA NGUYÊN TẮC CHỈ ĐỌC:
 Nút 'Đồng bộ' ở chân trang gọi `autotrade_v3.dashboard.sync_runner` (tiến trình con không chặn UI),
@@ -18,7 +18,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from autotrade_v3.dashboard import all_signals
-from autotrade_v3.dashboard import plus44_source
+from autotrade_v3.dashboard import plus49_source as plus44_source
 from autotrade_v3.dashboard.sync_runner import evaluate_sync_freshness, read_sync_state, trigger_manual_sync
 from autotrade_v3.dashboard.ui_shared import inject_research_theme, style_plotly
 from autotrade_v3.reconcile_v3.labels_vi import RECONCILE_LABELS_VI
@@ -639,8 +639,8 @@ def _render_splits_and_yearly(payload: dict[str, Any]) -> None:
     st.markdown(
         f'<div class="nl-rec-box" data-testid="ninlab-reconciliation-box">'
         f'<strong>Đối chiếu <code>PORTFOLIO_SUMMARY_ALL_SIGNALS.csv</code> ({html.escape(profile)}):</strong> '
-        f'PLUS43 = <strong>{plus44_net:+,.2f} USD</strong> · '
-        f'Tổng 43 combo <code>pnl_own_entry</code> = <strong>{combo_sum:+,.2f} USD</strong> · '
+        f'PLUS49 = <strong>{plus44_net:+,.2f} USD</strong> · '
+        f'Tổng 49 combo <code>pnl_own_entry</code> = <strong>{combo_sum:+,.2f} USD</strong> · '
         f'Tổng DEV+VAL+HOLDOUT = <strong>{splits_sum:+,.2f} USD</strong> · '
         f'Tổng Y1+Y2+Y3 = <strong>{yearly_sum:+,.2f} USD</strong> · '
         f'Chênh lệch kế toán = <span class="nl-good">{delta_sum:+.4f} USD</span> · '
@@ -666,18 +666,40 @@ def _render_drawer(combo_row: dict[str, Any], rec: dict[str, Any], profile: str)
     dev_own = float((combo_row.get("dev_net_own") or {}).get("value") or 0.0)
     val_own = float((combo_row.get("val_net_own") or {}).get("value") or 0.0)
     hold_own = float((combo_row.get("holdout_net_own") or {}).get("value") or 0.0)
-    y1_own = float((combo_row.get("y1_net_own") or {}).get("value") or 0.0)
-    y2_own = float((combo_row.get("y2_net_own") or {}).get("value") or 0.0)
-    y3_own = float((combo_row.get("y3_net_own") or {}).get("value") or 0.0)
+    combo_id = int(combo_row.get("combo_id") or 0)
+    combo_name = str(combo_row.get("combo_name") or ck)
+    guard_mode = str(combo_row.get("guard_mode") or "M0")
+    buy_trades = int((combo_row.get("buy_trades") or {}).get("value") or 0)
+    sell_trades = int((combo_row.get("sell_trades") or {}).get("value") or 0)
+    buy_net = float((combo_row.get("buy_net") or {}).get("value") or 0.0)
+    sell_net = float((combo_row.get("sell_net") or {}).get("value") or 0.0)
+    closed_dd = float((combo_row.get("closed_drawdown") or {}).get("value") or 0.0)
+    m2m_dd = float((combo_row.get("m2m_drawdown") or {}).get("value") or 0.0)
+    exit_mode = str(combo_row.get("exit_mode") or "FIXED_TP_SL")
+    if exit_mode == "STRUCTURE_FIXED_RR":
+        exit_text = f"SL cấu trúc + {float(combo_row.get('sl_buffer_atr') or 0.0):.2f} ATR · TP RR {float(combo_row.get('rr_ratio') or 0.0):.1f}"
+    else:
+        exit_text = f"TP {100.0 * float(combo_row.get('tp_pct') or 0.0):.3f}% · SL {100.0 * float(combo_row.get('sl_pct') or 0.0):.3f}%"
+    fwd = combo_row.get("forward") or {}
+    yearly_text = " · ".join(
+        f"{int(item['year'])}: {float(item['net']):+,.2f} ({int(item['trades'])} lệnh)"
+        for item in (combo_row.get("yearly_results") or [])
+    ) or "—"
 
     items = [
+        ("Chiến lược / Combo ID", "—", f"{combo_name} · {combo_id}", "—", "EXACT"),
         ("Nhóm / Khung", "—", f"{src_group} · {tf}", "—", "EXACT"),
+        ("Execution Guard", "—", guard_mode, "—", "EXACT"),
         ("Số lệnh khớp", f"{live_info['trades']}" if live_info else "0", f"{entries}", "—" if not live_info else f"{live_info['trades']-entries:+d}", "EXACT" if live_info else "UNRESOLVED"),
+        ("BUY / SELL", "—", f"{buy_trades} / {sell_trades} · PnL {buy_net:+.2f} / {sell_net:+.2f}", "—", "EXACT"),
         ("Tỷ lệ thắng (own_entry)", f"{live_info['wr']:.1f}%" if live_info else "—", f"{wr:.1f}%", "—", "RECONCILED" if live_info else "UNRESOLVED"),
         ("Hệ số lợi nhuận (own_entry)", "—", pf_s, "—", "RECONCILED"),
         ("PNL own entry", f"${live_info['pnl']:,.2f}" if live_info else "—", f"${own_pnl:,.2f}", "—", "EXACT" if live_info else "UNRESOLVED"),
+        ("Drawdown M2M / đóng", "—", f"${m2m_dd:,.2f} / ${closed_dd:,.2f}", "—", "RECONCILED"),
+        ("TP / SL", "—", exit_text, "—", "EXACT"),
         ("DEV / VAL / HOLDOUT (own)", "—", f"{dev_own:+.2f} / {val_own:+.2f} / {hold_own:+.2f}", "—", "EXACT"),
-        ("Y1 / Y2 / Y3 (own)", "—", f"{y1_own:+.2f} / {y2_own:+.2f} / {y3_own:+.2f}", "—", "EXACT"),
+        ("Kết quả từng năm", "—", yearly_text, "—", "EXACT"),
+        ("Forward 11/2026", "—", f"{int(fwd.get('trades') or 0)} lệnh · Net {float(fwd.get('net') or 0.0):+,.2f} · PF {float(fwd.get('profit_factor') or 0.0):.2f}", "—", "EXACT"),
         ("Phí giao dịch", f"${live_info['fees']:,.2f}" if live_info else "—", f"${fees:,.2f}", "—", "EXACT" if live_info else "UNRESOLVED"),
         (f"Trượt giá ({profile})", "—", f"${slippage:,.2f}", "—", "ESTIMATED"),
         ("Funding (Signed 3Y)", "—", f"${funding:,.2f}", "—", "ESTIMATED"),
@@ -714,7 +736,7 @@ def render_one_page_terminal() -> None:
     inject_research_theme()
     _render_css()
 
-    # PLUS44 ALL_SIGNALS_PORTFOLIO (BASE & STRESS) is the canonical Lab source.
+    # PLUS49 ALL_SIGNALS_PORTFOLIO (BASE & STRESS) is the canonical Lab source.
     runs = plus44_source.list_runs()
     if not runs:
         st.error(all_signals.vi("no_runs"))
@@ -734,7 +756,7 @@ def render_one_page_terminal() -> None:
             label_visibility="collapsed",
         )
     with h_col3:
-        st.caption("43 chiến lược (PLUS43 V2.1 TP-Only · TV28_V2_H8) · ALL_SIGNALS_PORTFOLIO · PnL theo pnl_own_entry")
+        st.caption("49 chiến lược (BTC 21 · ETH 28 · PLUS49_GUARD17) · ALL_SIGNALS_PORTFOLIO · PnL theo pnl_own_entry")
 
     selected = next(r for r in runs if r.run_id == sel_run_id)
     st.session_state["v3_16_selected_run"] = selected.run_id
@@ -765,6 +787,7 @@ def render_one_page_terminal() -> None:
     executed_entries = int(metrics_dict.get("executed_trades") or selected.entry_count or 0)
     skipped_cnt = int(metrics_dict.get("skipped_signals") or 0)
     peak_legs = int(metrics_dict.get("peak_concurrent_legs") or 0)
+    peak_margin = float(metrics_dict.get("peak_margin") or 0.0)
     cost_rows = payload.get("breakdowns", {}).get("cost_sensitivity", [])
     be_bps = compute_breakeven_bps(cost_rows)
     be_txt = f"{be_bps:.2f} bps" if be_bps is not None else "—"
@@ -789,7 +812,7 @@ def render_one_page_terminal() -> None:
         f'<div class="nl-tile-sub">ROI {roi_3y:+.1f}% · {executed_entries:,} lệnh · skipped {skipped_cnt}</div></div>'
         f'<div class="nl-tile"><div class="nl-tile-lbl">{html.escape(all_signals.vi("ninlab_kpi_dd_m2m"))}</div>'
         f'<div class="nl-tile-val nl-warn">${m2m_dd_usd:,.2f}</div>'
-        f'<div class="nl-tile-sub">{m2m_dd_pct:.2f}% đỉnh · DD đóng ${closed_dd_usd:,.2f} · Peak {peak_legs} legs</div></div>'
+        f'<div class="nl-tile-sub">{m2m_dd_pct:.2f}% đỉnh · DD đóng ${closed_dd_usd:,.2f} · Peak {peak_legs} legs · Margin ${peak_margin:,.0f}</div></div>'
         f'<div class="nl-tile"><div class="nl-tile-lbl">{html.escape(all_signals.vi("ninlab_kpi_breakeven"))}</div>'
         f'<div class="nl-tile-val nl-cyan">{html.escape(be_txt)}</div>'
         f'<div class="nl-tile-sub">mỗi chiều (BASE 2,0 · STRESS 5,0 bps)</div></div>'

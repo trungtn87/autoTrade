@@ -121,5 +121,5 @@ def test_dashboard_renders_original_ui_with_guard17_backtest_data() -> None:
     assert 'data-testid="guard17-kpi-strip"' not in all_md
     assert 'data-testid="ninlab-top-strip"' in all_md
     assert 'data-testid="ninlab-combo-table"' in all_md
-    assert "V3PLUS43_GUARD17" in all_md
-    assert "+$1,758.47" in all_md
+    assert "V3PLUS49_OFFICIAL" in all_md
+    assert "+$2,148.92" in all_md

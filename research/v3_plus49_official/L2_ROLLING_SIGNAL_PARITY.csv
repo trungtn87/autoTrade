@@ -1,0 +1,6 @@
+candidate,full_signals_14d,rolling_signals_14d,intersection,full_only,rolling_only,rolling_parity,restart_deterministic,signal_idempotent
+BTC_HY08,1,1,1,0,0,True,True,True
+ETH_HY08,7,7,7,0,0,True,True,True
+ETH_A2,2,2,2,0,0,True,True,True
+ETH_A3,3,3,3,0,0,True,True,True
+ETH_V3,3,3,3,0,0,True,True,True
