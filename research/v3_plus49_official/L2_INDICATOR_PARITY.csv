@@ -1,0 +1,15 @@
+symbol,indicator,bars,max_abs_diff,boolean_mismatches,parity
+BTC-USDT,atr,200,0.0,0,True
+BTC-USDT,adx14,200,0.0,0,True
+BTC-USDT,chop14,200,0.0,0,True
+BTC-USDT,bbw_pct,200,0.0,0,True
+BTC-USDT,bb_kc_squeeze,200,0.0,0,True
+BTC-USDT,ema20_slope_atr,200,0.0,0,True
+BTC-USDT,h1_ema_trend,200,0.0,0,True
+ETH-USDT,atr,200,0.0,0,True
+ETH-USDT,adx14,200,0.0,0,True
+ETH-USDT,chop14,200,0.0,0,True
+ETH-USDT,bbw_pct,200,0.0,0,True
+ETH-USDT,bb_kc_squeeze,200,0.0,0,True
+ETH-USDT,ema20_slope_atr,200,0.0,0,True
+ETH-USDT,h1_ema_trend,200,0.0,0,True

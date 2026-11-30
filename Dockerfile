@@ -12,6 +12,9 @@ COPY autotrade_v3/__init__.py /app/autotrade_v3/__init__.py
 COPY autotrade_v3/execution_guard/ /app/autotrade_v3/execution_guard/
 COPY autotrade_v3/live/ /app/autotrade_v3/live/
 COPY autotrade_v3/l2_core.py /app/autotrade_v3/l2_core.py
+# Frozen PLUS49 runtime only. The parent strategy package intentionally remains
+# a namespace in the image so offline lab registries are not imported or copied.
+COPY autotrade_v3/strategy/plus49/ /app/autotrade_v3/strategy/plus49/
 # V3 Live Terminal (read-only dashboard over the autotrade_v3 tables; no V2 imports).
 COPY autotrade_v3/dashboard/ /app/autotrade_v3/dashboard/
 # V2 modules reused by V3 unchanged (BingX transport, kline stream, 20FINAL

@@ -94,11 +94,12 @@ def test_tv21_catalog_complete_and_live_registry_stays_prune23_only() -> None:
     assert TV21_CONFIG_MAP["TV31"].min_native_bars == 214
     assert TV21_CONFIG_MAP["TV20"].min_native_bars == 60
 
-    # Active default live registry is PLUS44 (23 PRUNE23 + 20 TV21 = 43 combos),
+    # Active default is PLUS49 (the unchanged 43 plus six direct-M15 ICT combos),
     # while V3_LIVE_23_LAB_11_V1 remains strictly the 23 PRUNE23 combos for rollback.
     live_reg = load_registry()
-    assert len(live_reg.combos) == 43
+    assert len(live_reg.combos) == 49
     assert len([c for c in live_reg.combos if c.token.startswith("TV")]) == 20
+    assert len([c for c in live_reg.combos if c.signal_variant == "PLUS49_ICT"]) == 6
     rollback_reg = load_registry("V3_LIVE_23_LAB_11_V1")
     assert len(rollback_reg.combos) == 23
     assert all(not c.token.startswith("TV") for c in rollback_reg.combos)

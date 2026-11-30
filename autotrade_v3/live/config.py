@@ -78,8 +78,8 @@ class V3Settings:
     sl_resize_mode: str = field(default_factory=lambda: os.getenv("V3_SL_RESIZE_MODE", "off").strip().lower())
     sl_resize_poll_sec: int = field(default_factory=lambda: max(20, int(os.getenv("V3_SL_RESIZE_POLL_SEC", "30"))))
 
-    # L2 strategy registry: default V3_LIVE_44_PLUS43_GUARD17_V1 (rollback: V3_LIVE_44_PLUS43_V2_1_TP_V1, V3_LIVE_44_PLUS44_V1, or V3_LIVE_23_LAB_11_V1)
-    strategy_registry: str = field(default_factory=lambda: os.getenv("V3_STRATEGY_REGISTRY", "V3_LIVE_44_PLUS43_GUARD17_V1").strip().upper())
+    # L2 strategy registry: PLUS49 by default; PLUS43_GUARD17 remains the one-variable rollback.
+    strategy_registry: str = field(default_factory=lambda: os.getenv("V3_STRATEGY_REGISTRY", "V3_LIVE_49_PLUS49_GUARD17_V1").strip().upper())
 
     # Execution Guard 15m (GUARD17): shadow observes & logs decisions while trading M0; live enforces M1/M2/M3; off disables guard.
     execution_guard_enabled: bool = field(default_factory=lambda: _bool("V3_EXECUTION_GUARD_ENABLED", True))

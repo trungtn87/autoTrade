@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -59,17 +60,40 @@ class V3Signal:
     registry_version: str | None = None
     spec_hash: str | None = None
     signal_variant: str | None = None
+    exit_mode: str = "FIXED_TP_SL"
+    rr_ratio: float | None = None
 
     def case(self) -> dict | None:
         """TP/SL config from the signal's own registry spec (None if the spec did not carry it)."""
         if self.tp_pct is not None and self.sl_pct is not None:
-            return {"tp_pct": float(self.tp_pct), "sl_pct": float(self.sl_pct)}
+            case = {"tp_pct": float(self.tp_pct), "sl_pct": float(self.sl_pct)}
+            if self.exit_mode != "FIXED_TP_SL":
+                case.update(exit_mode=self.exit_mode, rr_ratio=self.rr_ratio)
+            return case
         return None
 
     def identity(self) -> dict:
         return {"registry_version": self.registry_version, "spec_hash": self.spec_hash,
                 "signal_variant": self.signal_variant, "combo_id": self.combo, "combo": self.combo_name,
-                "symbol": self.symbol, "timeframe": self.timeframe, "tp_pct": self.tp_pct, "sl_pct": self.sl_pct}
+                "symbol": self.symbol, "timeframe": self.timeframe, "tp_pct": self.tp_pct, "sl_pct": self.sl_pct,
+                "exit_mode": self.exit_mode, "rr_ratio": self.rr_ratio}
+
+
+def protection_prices(sig: V3Signal, avg_price: float, cfg: dict) -> tuple[float, float]:
+    """Derive protection from the actual fill without applying structure buffer twice."""
+    side = sig.side.upper()
+    direction = 1 if side == "BUY" else -1
+    if sig.exit_mode == "STRUCTURE_FIXED_RR":
+        sl_price = float(sig.sl)
+        rr = float(sig.rr_ratio or 0.0)
+        values = (float(avg_price), sl_price, rr)
+        if not all(math.isfinite(value) for value in values) or rr <= 0:
+            raise ValueError("invalid STRUCTURE_FIXED_RR geometry")
+        risk = (float(avg_price) - sl_price) * direction
+        if risk <= 0:
+            raise ValueError("structure SL is not protective relative to the actual fill")
+        return float(avg_price) + direction * rr * risk, sl_price
+    return hard_tp_sl(float(avg_price), direction, cfg)
 
 
 def client_order_id(event_id: str, purpose: str) -> str:
@@ -408,8 +432,7 @@ class L3Executor:
                          order_id=entry_order_id, code="PARTIAL_FILL", details=ev.as_dict())
 
         # 5. protection from the real fill ---------------------------------------
-        direction = 1 if side == "BUY" else -1
-        tp_price, sl_price = hard_tp_sl(avg, direction, cfg)
+        tp_price, sl_price = protection_prices(sig, avg, cfg)
         out.update(tp_price=tp_price, sl_price=sl_price, sl_qty=filled_raw)
         opposite = "SELL" if side == "BUY" else "BUY"
         position_side = "LONG" if side == "BUY" else "SHORT"

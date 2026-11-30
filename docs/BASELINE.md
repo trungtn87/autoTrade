@@ -1,4 +1,36 @@
-# AutoTrade production functional baseline — 2026-10-30
+# AutoTrade production functional baseline — 2026-11-30
+
+## Official V3 strategy baseline — PLUS49_GUARD17_V1
+
+Owner approved `PLUS49_GUARD17_V1` as the official V3 strategy baseline,
+superseding `PLUS43_GUARD17_V1`. Historical PLUS43 artifacts remain immutable
+and available for comparison; this decision does not delete or rewrite old
+ledgers, backtests or trades.
+
+- Portfolio policy: `ALL_SIGNALS_PORTFOLIO`, `allow_multiple_per_combo=true`.
+- Registry: 49 unique symbol/combo identities — BTC 21, ETH 28.
+- Execution Guard: M0 32, M1 4, M2 6, M3 7. The 43 prior assignments are
+  unchanged; all six added ICT strategies use M0.
+- New ICT input: direct closed M15 only, with H1/H4/D1 derived from M15.
+- New ICT exit: structure SL with the frozen 0.25 ATR buffer applied once and
+  fixed TP at RR 1:2. M2/M3 are not used for these six strategies.
+- Initial equity: 1000 USD; notional: 100 USD per trade.
+
+Full-precision three-year reference (`2023-11-01` to `2026-11-01`, end
+exclusive):
+
+| Profile | Trades | Net PnL (USD) | Profit Factor | M2M DD (USD) | Peak legs | Peak margin (USD) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IDEAL | 7405 | 2396.277089266359 | 1.4770559478263172 | 165.04469999999992 | 38 | 66.0 |
+| BASE | 7405 | 2148.9208267332733 | 1.4178301837341416 | 177.01170000000002 | 38 | 64.0 |
+| STRESS | 7405 | 1649.173582777045 | 1.3070465559773208 | 202.13189999999986 | 37 | 66.0 |
+
+Canonical files are under `research/v3_plus49_official/`: `REGISTRY_49.csv`,
+`FROZEN_CONFIG.json`, `BACKTEST_REFERENCE.json`, the dashboard ledgers and the
+hash-locked `RUN_MANIFEST.json`. `historical_PLUS43_REFERENCE.json` points to
+the retained prior baseline. Runtime/deployment status must still be proven by
+the checks in [DEPLOYMENT.md](DEPLOYMENT.md); an approved baseline alone is not
+evidence that a host is running it.
 
 ## Scope
 

@@ -22,6 +22,7 @@ from .l3_execution import V3Signal
 from .strategy_registry import (
     REGISTRY_PLUS43_GUARD17,
     REGISTRY_PLUS43_V2_1,
+    REGISTRY_PLUS49_GUARD17,
     StrategyRegistry,
     default_window_bars_for,
 )
@@ -49,7 +50,8 @@ class Lab5Engine:
 
     def __init__(self, registry: StrategyRegistry, strategy=None) -> None:
         tv21_specs = [c for c in registry.combos if c.signal_variant == "TV21"]
-        lab_specs = [c for c in registry.combos if c.signal_variant != "TV21"]
+        ict_specs = [c for c in registry.combos if c.signal_variant == "PLUS49_ICT"]
+        lab_specs = [c for c in registry.combos if c.signal_variant not in {"TV21", "PLUS49_ICT"}]
 
         if strategy is None and lab_specs:
             from autotrade_v3.lab.v3_lab_5_loader import load_v3_lab_5_strategy
@@ -72,12 +74,19 @@ class Lab5Engine:
 
         self.tv21_configs: dict[tuple[str, int], TV21ComboConfig] = {}
         for spec in tv21_specs:
-            use_v21_tv = registry.version.startswith((REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17))
+            use_v21_tv = registry.version.startswith(
+                (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS49_GUARD17)
+            )
             cfg = (TV21_CONFIG_MAP_V2_1 if use_v21_tv else TV21_CONFIG_MAP).get(spec.token)
             if cfg is None or cfg.symbol != spec.symbol or cfg.combo_id != int(spec.combo_id):
                 raise ValueError(f"{registry.version}: unknown TV21 combo {spec.symbol}/{spec.combo_id}")
             self.tv21_configs[(cfg.symbol, cfg.combo_id)] = cfg
         self.tv21_gate: TimeframeCloseGate = TimeframeCloseGate()
+        self.ict_engine = None
+        if ict_specs:
+            from .l2_plus49_ict import Plus49ICTEngine
+
+            self.ict_engine = Plus49ICTEngine(ict_specs, registry.version)
 
     def calculate(self, symbol: str, frames: dict[str, pd.DataFrame], *, use_gate: bool = True) -> list[V3Signal]:
         """Evaluate only this symbol's latest closed M15 bar; never gate on the other symbol.
@@ -95,9 +104,11 @@ class Lab5Engine:
         if lab_allowed is None:
             lab_allowed = self.allowed
         tv21_configs = getattr(self, "tv21_configs", None) or {}
+        ict_engine = getattr(self, "ict_engine", None)
         lab_symbol_combos = [(sym, cid) for (sym, cid) in lab_allowed if sym == symbol]
         tv21_symbol_configs = [cfg for (sym, _), cfg in sorted(tv21_configs.items()) if sym == symbol]
-        if not lab_symbol_combos and not tv21_symbol_configs:
+        has_ict = bool(ict_engine and any(sym == symbol for sym, _ in ict_engine.specs))
+        if not lab_symbol_combos and not tv21_symbol_configs and not has_ict:
             return []
 
         out: list[V3Signal] = []
@@ -147,6 +158,8 @@ class Lab5Engine:
                         spec_hash=tv21_spec_hash,
                     )
                 )
+        if has_ict:
+            out.extend(ict_engine.calculate(symbol, frame))
         return out
 
     def preview(self, symbol: str, frames: dict[str, pd.DataFrame]) -> list[V3Signal]:

@@ -1,13 +1,14 @@
 """L2 strategy registry: which combo-symbols the live engine may trade, and how.
 
 Supported registries:
-- ``V3_LIVE_44_PLUS43_V2_1_TP_V1`` (default): PLUS44 + TV28 D1->H8 + TP-only on 7 TV21 combos (lab 5d7231f).
+- ``V3_LIVE_49_PLUS49_GUARD17_V1`` (default): unchanged PLUS43/GUARD17 plus six frozen direct-M15 ICT strategies.
+- ``V3_LIVE_44_PLUS43_V2_1_TP_V1``: PLUS44 + TV28 D1->H8 + TP-only on 7 TV21 combos (lab 5d7231f).
 - ``V3_LIVE_44_PLUS44_V1`` (default ``V3_STRATEGY_REGISTRY``): 23 PRUNE23 combos
   (``l2_lab10``) + 20 TV21 HTF combos (``l2_tv21``, excluding TV13) = 43 combos with Fixed TP/SL.
 - ``V3_LIVE_23_LAB_11_V1`` (rollback): the 23 PRUNE23 combos of
   ``V3_LAB_11_PRUNE23@11.0.0`` with Fixed TP/SL.
 
-Exit policy is the live FIXED_TP_SL for every new entry (one TP + one SL on the real fill). The registry never
+Exit policy is fixed TP/SL for the inherited 43 and structure SL + RR2 for the six PLUS49 additions. The registry never
 closes, reverses or reopens a position: it only decides which NEW signals L2 emits.
 """
 from __future__ import annotations
@@ -23,8 +24,10 @@ REGISTRY_LAB11_23 = "V3_LIVE_23_LAB_11_V1"
 REGISTRY_PLUS44_44 = "V3_LIVE_44_PLUS44_V1"
 REGISTRY_PLUS43_V2_1 = "V3_LIVE_44_PLUS43_V2_1_TP_V1"
 REGISTRY_PLUS43_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS43_GUARD17
+REGISTRY_PLUS49_GUARD17 = "V3_LIVE_49_PLUS49_GUARD17_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS49_GUARD17
 KNOWN_REGISTRIES = (
+    REGISTRY_PLUS49_GUARD17,
     REGISTRY_PLUS43_GUARD17,
     REGISTRY_PLUS43_V2_1,
     REGISTRY_PLUS44_44,
@@ -56,12 +59,22 @@ def canonical_sha256(obj: Any) -> str:
 
 
 def case_name(combo: int) -> str:
-    """Live token for a combo id: C1..C10, TIER (11), C11..C16 (101..106), TV01..TV99 (31001..31099)."""
+    """Stable compact live token for legacy, TV21, and PLUS49 ICT combo IDs."""
     combo = int(combo)
     if 101 <= combo <= 106:
         return f"C{combo - 90}"
     if 31001 <= combo <= 31099:
         return f"TV{combo - 31000:02d}"
+    plus49_names = {
+        49001: "BTC_HY08",
+        49002: "ETH_HY08",
+        49003: "ETH_A2",
+        49004: "ETH_A3",
+        49005: "ETH_V3",
+        49006: "ETH_ICT07",
+    }
+    if combo in plus49_names:
+        return plus49_names[combo]
     return "TIER" if combo == 11 else f"C{combo}"
 
 
@@ -83,6 +96,10 @@ class ComboSpec:
     guard_k_m15: int | None = None
     guard_retracement: float | None = None
     guard_ttl_min: int | None = None
+    combo_name: str | None = None
+    exit_mode: str = "FIXED_TP_SL"
+    rr_ratio: float | None = None
+    sl_buffer_atr: float | None = None
 
     def __post_init__(self) -> None:
         if self.window_bars is not None:
@@ -107,10 +124,14 @@ class ComboSpec:
         return f"{self.symbol}/{self.combo_id}"
 
     def signal_spec(self) -> dict:
-        return {"symbol": self.symbol, "combo_id": self.combo_id, "native_timeframe": self.native_timeframe,
+        spec = {"symbol": self.symbol, "combo_id": self.combo_id, "native_timeframe": self.native_timeframe,
                 "is_new6": self.is_new6, "entry_variant": self.entry_variant, "entry": self.entry,
                 "layer2": self.layer2, "tp_pct": self.tp_pct, "sl_pct": self.sl_pct,
                 "signal_variant": self.signal_variant, "window_bars": self.effective_window_bars}
+        if self.combo_name is not None:
+            spec.update(combo_name=self.combo_name, exit_mode=self.exit_mode,
+                        rr_ratio=self.rr_ratio, sl_buffer_atr=self.sl_buffer_atr)
+        return spec
 
     @property
     def spec_hash(self) -> str:
@@ -118,8 +139,11 @@ class ComboSpec:
 
     def as_case(self) -> dict:
         """Per-combo entry/TP/SL config (what L3 needs for TP/SL)."""
-        return {"entry_variant": self.entry_variant, "entry": dict(self.entry), "layer2": self.layer2,
+        case = {"entry_variant": self.entry_variant, "entry": dict(self.entry), "layer2": self.layer2,
                 "tp_pct": self.tp_pct, "sl_pct": self.sl_pct}
+        if self.exit_mode != "FIXED_TP_SL":
+            case.update(exit_mode=self.exit_mode, rr_ratio=self.rr_ratio, sl_buffer_atr=self.sl_buffer_atr)
+        return case
 
 
 @dataclass(frozen=True)
@@ -156,10 +180,15 @@ class StrategyRegistry:
         out: dict[str, list[str]] = {}
         for c in sorted(self.combos, key=lambda x: (x.symbol, x.combo_id)):
             out.setdefault(c.symbol, []).append(c.token + (f"[{c.signal_variant}]" if c.signal_variant != "BASELINE" else ""))
+        guard_counts = {mode: sum(c.guard_mode == mode for c in self.combos) for mode in ("M0", "M1", "M2", "M3")}
         return {"version": self.version, "count": len(self.combos), "spec_hash": self.spec_hash,
                 "guard_registry_hash": self.guard_registry_hash,
                 "guard_modes": {c.key: c.guard_mode for c in self.combos if c.guard_mode != "M0"},
-                "new6_signal_mode": self.new6_signal_mode, "exit_policy": "FIXED_TP_SL", "combos": out,
+                "guard_mode_counts": guard_counts,
+                "symbol_counts": {symbol: len(values) for symbol, values in out.items()},
+                "new6_signal_mode": self.new6_signal_mode,
+                "exit_policy": "MIXED_FIXED_TP_SL_AND_STRUCTURE_RR" if any(c.exit_mode != "FIXED_TP_SL" for c in self.combos) else "FIXED_TP_SL",
+                "combos": out,
                 "signal_variants": {c.key: c.signal_variant for c in self.combos if c.signal_variant != "BASELINE"}}
 
 
@@ -286,6 +315,58 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
     )
 
 
+def _load_plus49() -> StrategyRegistry:
+    """Compose the frozen six ICT strategies onto the unchanged PLUS43/GUARD17 registry."""
+    raw = json.loads((_DIR / f"{REGISTRY_PLUS49_GUARD17}.json").read_text(encoding="utf-8"))
+    if raw.get("registry_version") != REGISTRY_PLUS49_GUARD17:
+        raise ValueError(f"registry file declares {raw.get('registry_version')!r}")
+    if raw.get("parent_registry") != REGISTRY_PLUS43_GUARD17:
+        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: parent registry must be {REGISTRY_PLUS43_GUARD17}")
+
+    parent = _load_plus44_44(REGISTRY_PLUS43_GUARD17)
+    additions: list[ComboSpec] = []
+    for c in raw.get("additions", []):
+        additions.append(
+            ComboSpec(
+                symbol=str(c["symbol"]),
+                combo_id=int(c["combo_id"]),
+                native_timeframe=str(c["timeframe"]),
+                is_new6=True,
+                entry_variant=str(c["execution_version"]),
+                entry={},
+                layer2=str(c["layer2"]),
+                tp_pct=float(c["tp_pct"]),
+                sl_pct=float(c["sl_pct"]),
+                signal_variant="PLUS49_ICT",
+                window_bars=int(c["window_bars"]),
+                guard_mode=str(c.get("guard_mode") or "M0"),
+                combo_name=str(c["combo_name"]),
+                exit_mode=str(c["exit_mode"]),
+                rr_ratio=float(c["rr_ratio"]),
+                sl_buffer_atr=float(c["sl_buffer_atr"]),
+            )
+        )
+    if len(additions) != 6 or len({(c.symbol, c.combo_id) for c in additions}) != 6:
+        raise ValueError(f"{REGISTRY_PLUS49_GUARD17} must contain exactly six unique additions")
+    if any(c.guard_mode != "M0" or c.exit_mode != "STRUCTURE_FIXED_RR" for c in additions):
+        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: six ICT additions must be M0 STRUCTURE_FIXED_RR")
+
+    combos = parent.combos + tuple(additions)
+    if len(combos) != 49 or len({(c.symbol, c.combo_id) for c in combos}) != 49:
+        raise ValueError(f"{REGISTRY_PLUS49_GUARD17} must compose exactly 49 unique combo-symbols")
+    guard_counts = {mode: sum(c.guard_mode == mode for c in combos) for mode in ("M0", "M1", "M2", "M3")}
+    symbol_counts = {symbol: sum(c.symbol == symbol for c in combos) for symbol in ("BTC-USDT", "ETH-USDT")}
+    if guard_counts != raw.get("guard_counts") or symbol_counts != raw.get("symbol_counts"):
+        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: declared counts do not match composed registry")
+    return StrategyRegistry(
+        version=f"{REGISTRY_PLUS49_GUARD17}@1.0.0",
+        combos=combos,
+        new6_signal_mode="direct_closed_m15",
+        provenance={"source": "PLUS43_GUARD17 + autotrade_v3.strategy.plus49", "parent_source": raw["parent_source"]},
+        guard_registry_hash=parent.guard_registry_hash,
+    )
+
+
 _CACHE: dict[str, StrategyRegistry] = {}
 
 
@@ -294,11 +375,12 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        _CACHE[v] = (
-            _load_plus44_44(v)
-            if v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1)
-            else _load_lab10_23()
-        )
+        if v == REGISTRY_PLUS49_GUARD17:
+            _CACHE[v] = _load_plus49()
+        elif v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1):
+            _CACHE[v] = _load_plus44_44(v)
+        else:
+            _CACHE[v] = _load_lab10_23()
     return _CACHE[v]
 
 

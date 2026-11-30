@@ -1,0 +1,23 @@
+{
+  "registry_version": "V3_LIVE_49_PLUS49_GUARD17_V1",
+  "parent_registry": "V3_LIVE_44_PLUS43_GUARD17_V1",
+  "live_combo_count": 49,
+  "live_exit_policy": "MIXED_FIXED_TP_SL_AND_STRUCTURE_RR",
+  "parent_source": {
+    "strategy": "PLUS49_GUARD17",
+    "lab_baseline": "research/v3_plus49_official/RUN_MANIFEST.json",
+    "lab_source_commit": "1a32288",
+    "guard_policy": "PLUS43_GUARD17 unchanged for the inherited 43; six ICT additions are M0",
+    "rollback_registry": "V3_LIVE_44_PLUS43_GUARD17_V1"
+  },
+  "guard_counts": {"M0": 32, "M1": 4, "M2": 6, "M3": 7},
+  "symbol_counts": {"BTC-USDT": 21, "ETH-USDT": 28},
+  "additions": [
+    {"symbol":"BTC-USDT","combo_id":49001,"combo_name":"PLUS49_BTC_HY08_PO3_ADX_REGIME","display_id":"BTC_HY08","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0212098068844199,"sl_pct":0.0106049034422099,"window_bars":3400,"guard_mode":"M0"},
+    {"symbol":"ETH-USDT","combo_id":49002,"combo_name":"PLUS49_ETH_HY08_PO3_ADX_REGIME","display_id":"ETH_HY08","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0324594061010095,"sl_pct":0.0162297030505047,"window_bars":3400,"guard_mode":"M0"},
+    {"symbol":"ETH-USDT","combo_id":49003,"combo_name":"PLUS49_ETH_A2_BB_KC_SQUEEZE","display_id":"ETH_A2","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0114621484624102,"sl_pct":0.0057310742312051,"window_bars":3400,"guard_mode":"M0"},
+    {"symbol":"ETH-USDT","combo_id":49004,"combo_name":"PLUS49_ETH_A3_ADX_CHOP","display_id":"ETH_A3","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0123925185693982,"sl_pct":0.0061962592846991,"window_bars":3400,"guard_mode":"M0"},
+    {"symbol":"ETH-USDT","combo_id":49005,"combo_name":"PLUS49_ETH_V3_BBW_PCT_35","display_id":"ETH_V3","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0340097837639253,"sl_pct":0.0170048918819626,"window_bars":3400,"guard_mode":"M0"},
+    {"symbol":"ETH-USDT","combo_id":49006,"combo_name":"PLUS49_ETH_ICT07_POWER_OF_THREE","display_id":"ETH_ICT07","timeframe":"M15","execution_version":"PLUS49_ICT_V1","layer2":"DIRECT_CLOSED_M15","exit_mode":"STRUCTURE_FIXED_RR","rr_ratio":2.0,"sl_buffer_atr":0.25,"tp_pct":0.0340097837639253,"sl_pct":0.0170048918819626,"window_bars":3400,"guard_mode":"M0"}
+  ]
+}
