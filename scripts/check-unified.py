@@ -64,8 +64,23 @@ with TestClient(app, follow_redirects=False) as client:
     finally:
         live_terminal.load_snapshot, live_terminal._get_engine = previous_load, previous_engine
 
-    # The V2 resource monitor was removed from the unified app.
-    assert client.get("/monitor/resources").status_code == 404
+    # VPS Motion schema v1: read-only container metrics, no trading data.
+    res = client.get("/monitor/resources")
+    assert res.status_code == 200, res.text
+    assert res.headers["cache-control"] == "no-store"
+    data = res.json()
+    assert set(data) == {
+        "schema", "service", "sampledAt", "cpuVcpu", "ramUsedMb",
+        "ramLimitMb", "sourceCpu", "sourceRam",
+    }
+    assert data["service"] == "autotrade" and data["schema"] == 1
+    assert data["sourceCpu"] in ("CGROUP_V2", "PROCESS")
+    assert data["sourceRam"] in ("CGROUP_V2", "PROCESS", "UNAVAILABLE")
+    assert data["ramUsedMb"] >= 0
+    assert data["cpuVcpu"] is None or data["cpuVcpu"] >= 0
+    warmed = client.get("/monitor/resources").json()
+    assert warmed["cpuVcpu"] is None or warmed["cpuVcpu"] >= 0
+    assert client.post("/monitor/resources").status_code == 405
 
     engine = client.get("/engine/status")
     assert engine.status_code == 200, engine.text
