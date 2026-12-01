@@ -165,7 +165,7 @@
     count.textContent = data.counted + ' lệnh có PnL';
     var selection = lastSymbol === symbol ? select.value : '';
     select.replaceChildren(new Option('Tất cả Combo', ''));
-    for (var combo of data.combos) select.add(new Option(combo.name, combo.name));
+    for (var combo of data.combos) select.add(new Option(typeof window.comboDisplayName === 'function' ? window.comboDisplayName(combo.name) : combo.name, combo.name));
     select.value = data.combos.some(c => c.name === selection) ? selection : '';
     lastSymbol = symbol;
     summary.textContent = data.counted ? (data.estimated ? '≈ ' : '') + money(data.final) + ' USDT' : '—';
