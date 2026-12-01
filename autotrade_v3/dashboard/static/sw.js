@@ -1,7 +1,7 @@
 // Versioned PWA shell: prefer the network for executable CSS/JS assets.
 // Never cache dashboard HTML/API, and update installed PWA tabs immediately.
-const CACHE = 'autotrade-pwa-shell-v25';
-const VERSION = '20261129-guard-pnl-v1';
+const CACHE = 'autotrade-pwa-shell-v26';
+const VERSION = '20261201-plus49-labels-v1';
 const ASSETS = [
   '/static/manifest.webmanifest', '/static/icon.svg',
   '/static/icon-192.png', '/static/icon-512.png',

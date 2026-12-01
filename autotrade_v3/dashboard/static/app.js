@@ -1,5 +1,19 @@
 /* Autotrade read-only · BTC/ETH Combo table and entry-date calendar. */
 'use strict';
+// Presentation only: preserve canonical combo IDs for joins, filters and PnL.
+const PLUS49_LABELS = Object.freeze({
+  PLUS49_BTC_HY08_PO3_ADX_REGIME: 'HY08',
+  PLUS49_ETH_HY08_PO3_ADX_REGIME: 'HY08',
+  PLUS49_ETH_A2_BB_KC_SQUEEZE: 'A2',
+  PLUS49_ETH_A3_ADX_CHOP: 'A3',
+  PLUS49_ETH_V3_BBW_PCT_35: 'V3',
+  PLUS49_ETH_ICT07_POWER_OF_THREE: 'ICT07'
+});
+function comboDisplayName(value) {
+  return Object.prototype.hasOwnProperty.call(PLUS49_LABELS, value)
+    ? PLUS49_LABELS[value] : (value || '—');
+}
+
 const $ = id => document.getElementById(id);
 const fmt = (value, decimals = 2) => Number(value).toLocaleString('vi-VN', {
   minimumFractionDigits: decimals, maximumFractionDigits: decimals
@@ -82,7 +96,7 @@ function comboRoiFromHistory(rows, coin, comboName) {
 
 function renderCombos(rows) {
   const items = (rows || []).filter(row => (row.total || row.closed) > 0 && row.symbol === symbol)
-    .sort((a,b) => String(a.combo).localeCompare(String(b.combo), 'vi', {numeric:true}));
+    .sort((a,b) => comboDisplayName(a.combo).localeCompare(comboDisplayName(b.combo), 'vi', {numeric:true}));
   setText('combo-count', items.length + ' Combo');
   if (!items.length) { emptyRow('combo-list', 7, 'Chưa có giao dịch trong database.'); return; }
   const body = $('combo-list'); body.replaceChildren();
@@ -92,7 +106,7 @@ function renderCombos(rows) {
     const comboRoi = valid(row.real_roi_total) ? row.real_roi_total : recovered?.value;
     const comboEstimated = row.roi_estimated || recovered?.estimated;
     const tr = document.createElement('tr');
-    const pair = $text('th', 'combo-cell', row.combo || '—'); pair.scope = 'row'; tr.append(pair);
+    const pair = $text('th', 'combo-cell', comboDisplayName(row.combo)); pair.title = row.combo || ''; pair.scope = 'row'; tr.append(pair);
     for (const [index, [value, className]] of [
       [((row.classified ?? ((row.win || 0) + (row.loss || 0))) === row.total)
         ? (row.classified ?? row.total)
@@ -220,11 +234,11 @@ function renderDay() {
     // Preserve every result state for inspection and assistive technology,
     // even though the compact journal no longer displays a Result column.
     tr.title = 'Trạng thái: ' + status;
-    tr.setAttribute('aria-label', (row.combo || 'Combo') + ' · ' + tr.title);
+    tr.setAttribute('aria-label', comboDisplayName(row.combo) + ' · ' + tr.title);
     const columns = [
       [dateParts(row.entry_ms || row.exit_ms)?.time || '—', ''],
       [row.symbol === 'BTC-USDT' ? 'BTC' : 'ETH', 'coin-' + row.symbol.split('-')[0].toLowerCase()],
-      [row.combo || '—', ''],
+      [comboDisplayName(row.combo), ''],
       [side, side === 'Long' ? 'positive' : side === 'Short' ? 'negative' : ''],
       [displayRoi(row.recorded_roi_pct, ['bingx_db_roi_estimate', 'bingx_db_merged_allocation_estimate'].includes(row.source)), classFor(row.recorded_roi_pct)],
       [valid(row.pnl) ? (row.status === 'estimated_closed' ? '≈ ' : '') + money(row.pnl) : '—', classFor(row.pnl)]
