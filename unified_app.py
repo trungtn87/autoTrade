@@ -17,6 +17,8 @@ from contextlib import asynccontextmanager
 os.environ.setdefault("DASHBOARD_PUBLIC_READONLY", "true")
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from autotrade_v2.app.monitor_resources import container_resource_sampler
 from autotrade_v3.live.app import app as engine_app
 from autotrade_v3.dashboard.app import app as dashboard_app
 
@@ -39,5 +41,14 @@ app = FastAPI(
 )
 # Mount engine first; the Live Terminal serves / including /static, /login,
 # /mobile and /api/v3/dashboard, keeping the PWA URLs.
+@app.get("/monitor/resources", include_in_schema=False)
+def monitor_resources():
+    """Read-only container resource metrics for VPS Motion."""
+    return JSONResponse(
+        container_resource_sampler.snapshot(),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 app.mount("/engine", engine_app)
 app.mount("/", dashboard_app)
