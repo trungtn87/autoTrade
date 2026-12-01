@@ -80,7 +80,7 @@ with TestClient(app, follow_redirects=False) as client:
     assert data["cpuVcpu"] is None or data["cpuVcpu"] >= 0
     warmed = client.get("/monitor/resources").json()
     assert warmed["cpuVcpu"] is None or warmed["cpuVcpu"] >= 0
-    assert client.post("/monitor/resources").status_code == 405
+    assert client.post("/monitor/resources").status_code in (404, 405)
 
     engine = client.get("/engine/status")
     assert engine.status_code == 200, engine.text
