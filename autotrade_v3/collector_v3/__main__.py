@@ -67,6 +67,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(manifest.message_vi)
         for name, res in manifest.sources.items():
             print(f"  - {name}: [{res.status}/{res.provenance}] {res.message_vi}")
+        # A readable old cache must never turn a failed refresh into SUCCESS.
+        if any(res.status == "INCOMPLETE" for res in manifest.sources.values()):
+            return 3
         return 0
 
     return 2
