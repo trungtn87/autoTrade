@@ -136,3 +136,47 @@ def test_m15_ambiguous_and_guard_finance_join():
     assert filled["L5"]["actual"]["funding"] is None
     assert filled["L5"]["status"] == "INCONCLUSIVE"
     assert veto["L3"]["decision"] == "VETO" and veto["L3"]["mode_matches"]
+
+
+def test_sync_preflight_rejects_supabase_only(tmp_path, monkeypatch):
+    from autotrade_v3.dashboard import sync_runner
+
+    monkeypatch.setenv("SUPABASE_DB_URL", "postgresql://readonly:test@localhost/db")
+    monkeypatch.delenv("RECONCILE_API_URL", raising=False)
+    root = tmp_path / CACHE_DIR
+    accepted, _ = sync_runner.trigger_manual_sync(repo_root=tmp_path, data_root=root, evidence_dir=root)
+    assert not accepted
+    assert sync_runner.read_sync_state(root)["last_sync_success_utc"] is None
+
+
+def test_sync_timeout_releases_task_for_retry(tmp_path, monkeypatch):
+    from autotrade_v3.dashboard import sync_runner
+
+    class SlowProcess:
+        pid = 123456
+        returncode = None
+        stdout = None
+        stderr = None
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout):
+            self.returncode = 1
+            return 1
+
+    process = SlowProcess()
+    monkeypatch.setattr(sync_runner, "LiveAPIClient", lambda: FixtureAPI())
+    monkeypatch.setattr(sync_runner.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(sync_runner, "_process_start_marker", lambda _: "marker")
+    monkeypatch.setattr(sync_runner, "_identity_alive", lambda *args: process.returncode is None)
+    monkeypatch.setattr(sync_runner, "_terminate_process_tree", lambda *a, **k: setattr(process, "returncode", 1))
+    root = tmp_path / CACHE_DIR
+    accepted, _ = sync_runner.trigger_manual_sync(repo_root=tmp_path, data_root=root, evidence_dir=root,
+                                                 cooldown_seconds=0, timeout_seconds=0)
+    assert accepted
+    sync_runner._ACTIVE_THREADS[str(root)].join(timeout=5)
+    state = sync_runner.read_sync_state(root)
+    assert state["status"] == "TIMEOUT"
+    assert state["last_sync_success_utc"] is None
+    assert not (root / ".sync.lock").exists()
