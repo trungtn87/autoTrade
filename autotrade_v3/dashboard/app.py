@@ -21,12 +21,14 @@ from fastapi.staticfiles import StaticFiles
 from .data import load_snapshot, make_engine
 from .legacy_view import to_legacy
 from .payload import build_payload
+from .reconcile_data import router as reconcile_router
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "at_session"
 ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 
 app = FastAPI(title="AutoTrade V3 Live Terminal", docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(reconcile_router)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 _engine = None
 
