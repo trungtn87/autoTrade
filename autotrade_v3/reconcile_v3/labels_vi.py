@@ -74,13 +74,13 @@ RECONCILE_LABELS_VI: dict[str, str] = {
     "sync_done_at": "Xong lúc {time}",
     "sync_error_prefix": "Lỗi: {reason}",
     "sync_last_at": "Lần đồng bộ cuối: {time} (giờ VN)",
-    "sync_missing_env": "Thiếu biến môi trường SUPABASE_DB_URL — không thể đồng bộ.",
+    "sync_missing_env": "Cần RECONCILE_API_URL (HTTPS), RECONCILE_SOURCE_ID và RECONCILE_READ_TOKEN.",
     "sync_cooldown_msg": "Vui lòng đợi tối thiểu {sec} giây giữa hai lần đồng bộ.",
     "sync_already_running": "Đang có tiến trình đồng bộ chạy nền, không thể chạy đồng thời.",
     "sync_readonly_exception_note": (
         "Ngoại lệ có chủ ý của nguyên tắc dashboard chỉ đọc: nút 'Đồng bộ' chỉ ghi vào "
         "data/bingx/, evidence/v3-17a/, runs/v3_16_all_signals/V3_LAB_11_PRUNE23_* và cache dashboard; "
-        "chỉ đọc Supabase qua collector_v3 (SUPABASE_DB_URL)."
+        "chỉ đọc qua API HTTPS."
     ),
 }
 

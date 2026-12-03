@@ -33,3 +33,9 @@ Các thay đổi cùng file được hợp nhất có kiểm soát: `autotrade_v
 **Tình trạng kiểm thử sau hợp nhất:** Các test trên từng nhánh là bằng chứng theo SHA gốc; chưa chứng minh tích hợp đa nhánh PASS cho commit hợp nhất. CI/Mypy có lỗi tồn tại tại nhánh V3-15D (Dashboard), phải báo cáo chính xác, không âm thầm nâng baseline hay né gate. Kiểm tra tập trung những file hợp nhất trước khi ghi nhận nghiệm thu Lab.
 
 Xem thêm [quy tắc 5 AI](../governance/AI_ROLES_WORKFLOW.md).
+
+### Đồng bộ PLUS49 qua HTTPS (#204)
+
+Đặt RECONCILE_API_URL là HTTPS origin của backend AutoTrade, RECONCILE_SOURCE_ID là định danh nguồn đã xác minh và RECONCILE_READ_TOKEN trong môi trường của tiến trình Streamlit. Route đồng bộ yêu cầu PR #202 được triển khai sau phê duyệt. Nút Đồng bộ lưu snapshot, checksum, watermark và kết quả L1–L5 vào data/reconcile_nhanhoa/current.json. Cập nhật Forward vẫn là tác vụ riêng và giữ pipeline local hiện có. Lỗi kết nối, nguồn, nến stale hoặc trang chưa hoàn chỉnh giữ snapshot đã công bố gần nhất.
+
+RECONCILE_LIVE_CODE_ROOT trỏ tới checkout sạch của mã Live đang chạy và RECONCILE_LIVE_SHA là SHA đã xác minh. Thiếu checkout, SHA hoặc replay bị giới hạn thời gian thì L2 hiện PARTIAL, cùng lý do. Mặc định xem một giờ gần nhất với warmup theo registry. RECONCILE_COMPARE_HOURS cho phép 1–24 giờ. Đối chiếu thời điểm xa hơn có thể bị giới hạn bởi thời gian replay và độ phủ DB. Mỗi lần đọc lại 24 giờ quanh watermark và mỗi ngày quét lại 31 ngày sự kiện cùng cửa sổ warmup của nến. API không có snapshot xuyên các trang và không xuất bằng chứng fill/position bổ sung. PnL lý thuyết M15 dùng giá tín hiệu và notional 100 USDT trước phí/funding. Nến chạm cả TP lẫn SL ghi INCONCLUSIVE.

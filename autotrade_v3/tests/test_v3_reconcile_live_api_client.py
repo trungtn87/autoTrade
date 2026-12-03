@@ -14,7 +14,8 @@ def test_keyset_pages(monkeypatch):
     def get(path, params):
         calls.append(dict(params))
         more = len(calls) == 1
-        return {"source": "candles", "from_ms": 1, "to_ms": 10,
+        return {"source": "candles", "from_ms": 1, "to_ms": 10, "clock": None,
+                "consistency": "bounded_keyset_not_point_in_time", "provenance": "persisted_postgresql",
                 "rows": [{"symbol": "BTC-USDT" if more else "ETH-USDT"}],
                 "has_more": more,
                 "next_cursor": {"after_ms": 5, "after_key": "BTC-USDT"} if more else None}
@@ -29,7 +30,8 @@ def test_failed_page_does_not_return_partial(monkeypatch):
         calls.append(path)
         if len(calls) > 1:
             raise LiveAPIError("failed")
-        return {"source": "candles", "from_ms": 1, "to_ms": 10,
+        return {"source": "candles", "from_ms": 1, "to_ms": 10, "clock": None,
+                "consistency": "bounded_keyset_not_point_in_time", "provenance": "persisted_postgresql",
                 "rows": [{}], "has_more": True,
                 "next_cursor": {"after_ms": 5, "after_key": "BTC-USDT"}}
     monkeypatch.setattr(c, "_get", get)
@@ -39,7 +41,8 @@ def test_failed_page_does_not_return_partial(monkeypatch):
 def test_page_budget(monkeypatch):
     c = client()
     monkeypatch.setattr(c, "_get", lambda *args: {
-        "source": "candles", "from_ms": 1, "to_ms": 10, "rows": [{}],
+        "source": "candles", "from_ms": 1, "to_ms": 10, "clock": None,
+                "consistency": "bounded_keyset_not_point_in_time", "provenance": "persisted_postgresql", "rows": [{}],
         "has_more": True, "next_cursor": {"after_ms": 5, "after_key": "BTC-USDT"}})
     with pytest.raises(LiveAPIError):
         c.fetch_window("candles", 1, 10, max_pages=1)

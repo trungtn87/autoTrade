@@ -35,6 +35,7 @@ class LiveAPIClient:
                 not self.expected_source):
             raise LiveAPIError("HTTPS API, source ID and private token are required")
         self.timeout = timeout
+        self.source_clocks: dict[str, str] = {}
         self.opener = build_opener(_NoRedirect())
 
     def _get(self, path: str, params: dict | None = None) -> dict:
@@ -63,6 +64,7 @@ class LiveAPIClient:
         result = self._get("meta")
         if not set(SOURCES).issubset(result.get("sources") or []):
             raise LiveAPIError("Required sources missing")
+        self.source_clocks = result.get("source_clocks") or {}
         return result
 
     def fetch_window(self, source: str, from_ms: int, to_ms: int,
@@ -71,7 +73,7 @@ class LiveAPIClient:
             raise LiveAPIError("Invalid source or window")
         if to_ms - from_ms > 31 * 86400000 or max_pages < 1:
             raise LiveAPIError("Window or page budget exceeded")
-        params = {"from_ms": from_ms, "to_ms": to_ms, "limit": limit}
+        params: dict[str, str | int] = {"from_ms": from_ms, "to_ms": to_ms, "limit": limit}
         collected = []
         previous = None
         for _ in range(max_pages):
@@ -79,6 +81,11 @@ class LiveAPIClient:
             if (page.get("source") != source or page.get("from_ms") != from_ms or
                     page.get("to_ms") != to_ms):
                 raise LiveAPIError("Response window mismatch")
+            if page.get("clock") != self.source_clocks.get(source) or (
+                page.get("consistency") != "bounded_keyset_not_point_in_time"
+                or page.get("provenance") != "persisted_postgresql"
+            ):
+                raise LiveAPIError("Invalid source clock or provenance")
             rows = page.get("rows")
             if not isinstance(rows, list) or len(rows) > limit or any(not isinstance(row, dict) for row in rows):
                 raise LiveAPIError("Invalid API rows")
