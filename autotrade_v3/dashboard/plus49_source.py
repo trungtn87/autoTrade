@@ -12,6 +12,7 @@ import pandas as pd
 from autotrade_v3.dashboard.all_signals import RunReport, VerificationResult
 
 DEFAULT_OUTPUT = Path("research/v3_plus49_official")
+DEFAULT_FORWARD_ROOT = Path("D:/AutoTrade/data/bingx/dashboard/plus49_forward")
 VERSION = "PLUS49_GUARD17_V1"
 PORTFOLIO = "P3_PLUS49_GUARD17"
 PROFILE_ORDER = {"IDEAL": 0, "BASE": 1, "STRESS": 2}
@@ -40,6 +41,39 @@ def _sha256_file(path: Path) -> str:
 def _read_csv(name: str) -> pd.DataFrame:
     path = output_dir() / name
     return pd.read_csv(path) if path.is_file() else pd.DataFrame()
+
+
+def _read_dynamic_forward() -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Load the atomically published PLUS49 forward overlay, fail-closed."""
+    root = Path(os.environ.get("AUTOTRADE_PLUS49_FORWARD_DIR") or DEFAULT_FORWARD_ROOT)
+    pointer_path = root / "latest.json"
+    try:
+        pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
+        run_dir = (root / str(pointer["run_dir"])).resolve()
+        if root.resolve() not in run_dir.parents:
+            return pd.DataFrame(), {}
+        manifest_path = run_dir / "RUN_MANIFEST.json"
+        if _sha256_file(manifest_path) != str(pointer.get("manifest_sha256") or ""):
+            return pd.DataFrame(), {}
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("status") != "VALIDATED" or manifest.get("portfolio") != PORTFOLIO:
+            return pd.DataFrame(), {}
+        if str(manifest.get("registry_sha256") or "") != _sha256_file(output_dir() / "REGISTRY_49.csv"):
+            return pd.DataFrame(), {}
+        for name, expected in (manifest.get("files") or {}).items():
+            path = run_dir / str(name)
+            if not path.is_file() or _sha256_file(path) != str(expected):
+                return pd.DataFrame(), {}
+        frame = pd.read_csv(run_dir / "FORWARD_NOVEMBER_2026.csv")
+        selected = frame.loc[
+            ((frame["scope"] == "PORTFOLIO") & (frame["name"] == PORTFOLIO))
+            | (frame["scope"] == "STRATEGY")
+        ].copy()
+        if len(selected.loc[selected["scope"] == "STRATEGY"]) != 147:
+            return pd.DataFrame(), {}
+        return selected, manifest
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, pd.errors.ParserError):
+        return pd.DataFrame(), {}
 
 
 def list_runs() -> list[RunReport]:
@@ -136,7 +170,15 @@ def load_payload(run: RunReport) -> dict[str, Any] | None:
     )
     yearly = _read_csv("YEARLY_STRATEGY.csv")
     yearly = yearly.loc[yearly["profile"].astype(str).str.upper().eq(profile)]
-    forward = _read_csv("FORWARD_SELECTED.csv")
+    forward, forward_manifest = _read_dynamic_forward()
+    if forward.empty:
+        forward = _read_csv("FORWARD_SELECTED.csv")
+        forward_manifest = {
+            "generated_at_utc": run.generated_at_utc,
+            "forward_start_ms": int(forward["forward_start_ms"].min()) if not forward.empty else None,
+            "forward_end_ms": int(forward["forward_end_ms"].max()) if not forward.empty else None,
+            "source": "OFFICIAL_BASELINE_SNAPSHOT",
+        }
     forward = forward.loc[forward["profile"].astype(str).str.upper().eq(profile)]
     forward_by_key = {
         str(item["strategy_key"]): item
@@ -217,6 +259,16 @@ def load_payload(run: RunReport) -> dict[str, Any] | None:
         {"split": "VALIDATION", "start": "2025-11-01", "end": "2026-04-30", "executed_trades": int(row["val_trades"]), "net_pnl": float(row["val_net"]), "roi_pct": float(row["val_net"]) / 10.0, "m2m_dd": 0.0, "max_dd_closed": 0.0, "peak_concurrent_legs": 0, "win_rate_pct": 0.0, "profit_factor": float(row["val_pf"])},
         {"split": "HOLDOUT", "start": "2026-05-01", "end": "2026-10-31", "executed_trades": int(row["hold_trades"]), "net_pnl": float(row["hold_net"]), "roi_pct": float(row["hold_net"]) / 10.0, "m2m_dd": 0.0, "max_dd_closed": 0.0, "peak_concurrent_legs": 0, "win_rate_pct": 0.0, "profit_factor": float(row["hold_pf"])},
     ]
+    forward_start_ms = forward_manifest.get("forward_start_ms")
+    forward_end_ms = forward_manifest.get("forward_end_ms")
+    forward_start = (
+        pd.to_datetime(int(forward_start_ms), unit="ms", utc=True).strftime("%Y-%m-%d")
+        if forward_start_ms else "2026-11-01"
+    )
+    forward_end = (
+        pd.to_datetime(int(forward_end_ms), unit="ms", utc=True).strftime("%Y-%m-%d %H:%M UTC")
+        if forward_end_ms else "Chưa có"
+    )
     return {
         "generated_at_utc": run.generated_at_utc,
         "run_info": {"run_id": run.run_id, "version_tag": VERSION, "time_window_utc": {"start": "2023-11-01", "end": "2026-10-31"}, "portfolio": PORTFOLIO, "mode": "ALL_SIGNALS_PORTFOLIO", "cost_profile": profile, "attribution": "OWN_ENTRY_ONLY"},
@@ -227,7 +279,7 @@ def load_payload(run: RunReport) -> dict[str, Any] | None:
             "cost_sensitivity": cost_sensitivity,
             "splits": splits,
             "yearly": [{"period": str(int(y["year"])), "start": f"{int(y['year'])}-01-01", "end_exclusive": f"{int(y['year']) + 1}-01-01", "executed_trades": int(y["executed_trades"]), "net_pnl": float(y["net_pnl"]), "roi_pct": float(y["net_pnl"]) / 10.0, "m2m_dd": 0.0, "max_dd_closed": 0.0, "peak_concurrent_legs": 0} for y in yearly_portfolio.to_dict("records")],
-            "forward_post_3y": {"split": "FORWARD (sau 31/10)", "start": "2026-11-01", "end": "2026-11-29", "executed_trades": int(fwd.get("trades") or 0), "net_pnl": float(fwd.get("net_own") or 0.0), "roi_pct": float(fwd.get("net_own") or 0.0) / 10.0, "profit_factor": float(fwd.get("profit_factor") or 0.0), "m2m_dd": float(fwd.get("m2m_dd") or 0.0), "max_dd_closed": float(fwd.get("closed_dd") or 0.0), "peak_concurrent_legs": 0},
+            "forward_post_3y": {"split": "FORWARD PLUS49 (sau baseline)", "start": forward_start, "end": forward_end, "generated_at_utc": forward_manifest.get("generated_at_utc"), "source": forward_manifest.get("source") or "LOCAL_VALIDATED_OVERLAY", "executed_trades": int(fwd.get("trades") or 0), "net_pnl": float(fwd.get("net_own") or 0.0), "roi_pct": float(fwd.get("net_own") or 0.0) / 10.0, "profit_factor": float(fwd.get("profit_factor") or 0.0), "m2m_dd": float(fwd.get("m2m_dd") or 0.0), "max_dd_closed": float(fwd.get("closed_dd") or 0.0), "peak_concurrent_legs": 0},
             "reconciliation": {"plus44_summary_net": net, "plus44_combo_own_entry_sum": float(details["net_own"].sum()), "plus44_splits_sum": float(row["dev_net"] + row["val_net"] + row["hold_net"]), "plus44_yearly_sum": float(yearly_portfolio["net_pnl"].sum()), "plus44_delta_vs_summary": float(details["net_own"].sum()) - net, "prune23_summary_net": None, "prune23_trades": None, "bingx_plus44_net": None, "bingx_prune23_net": None},
         },
         "metrics": {"study_group": PORTFOLIO, "profile": profile, "mode": "ALL_SIGNALS_PORTFOLIO", "executed_trades": int(row["trades"]), "skipped_signals": int(row["skipped"]), "rejected_signals": int(row["rejected"]), "net_pnl": net, "roi_pct": float(row["roi_pct"]), "fees": float(row["fees"]), "funding": float(row["funding"]), "slippage": float(row["slippage"]), "m2m_dd": float(row["m2m_dd"]), "m2m_dd_pct": float(row["m2m_dd_pct_initial"]), "max_dd_closed": float(row["closed_dd"]), "peak_concurrent_legs": int(row["peak_concurrent_legs"]), "peak_margin": float(row["peak_margin"]), "profit_factor": float(row["profit_factor"]), "accounting_pass": bool(row["accounting_pass"])},

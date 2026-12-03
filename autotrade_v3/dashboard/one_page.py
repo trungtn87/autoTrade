@@ -1,13 +1,13 @@
-"""NinLab Terminal One-Page Lab Dashboard (read-only: PLUS49 ALL_SIGNALS_PORTFOLIO + Live Reconcile 17a).
+"""NinLab Terminal One-Page Lab Dashboard (PLUS49 + local live reconciliation).
 
 NGOẠI LỆ CÓ CHỦ Ý CỦA NGUYÊN TẮC CHỈ ĐỌC:
-Nút 'Đồng bộ' ở chân trang gọi `autotrade_v3.dashboard.sync_runner` (tiến trình con không chặn UI),
-chỉ ghi vào `data/bingx/`, `evidence/v3-17a/` và cache dashboard; chỉ đọc Supabase qua collector_v3 (`SUPABASE_DB_URL`).
+Nút 'Đồng bộ' chỉ cập nhật dữ liệu live/reconcile. Cập nhật Forward là tác vụ PLUS49 riêng.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import html
+from itertools import accumulate
 import json
 from pathlib import Path
 from typing import Any
@@ -17,9 +17,18 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from autotrade_v3.collector_v3.reconcile_cache import CACHE_DIR, read_cache
+from autotrade_v3.collector_v3.sources.live_api import LiveAPIError
 from autotrade_v3.dashboard import all_signals
 from autotrade_v3.dashboard import plus49_source as plus44_source
-from autotrade_v3.dashboard.sync_runner import evaluate_sync_freshness, read_sync_state, trigger_manual_sync
+from autotrade_v3.dashboard.sync_runner import (
+    cancel_active_task,
+    evaluate_sync_freshness,
+    format_vn_time,
+    read_sync_state,
+    trigger_forward_update,
+    trigger_manual_sync,
+)
 from autotrade_v3.dashboard.ui_shared import inject_research_theme, style_plotly
 from autotrade_v3.reconcile_v3.labels_vi import RECONCILE_LABELS_VI
 from autotrade_v3.reconcile_v3.reconcile_orders import load_tolerances
@@ -54,7 +63,7 @@ def _resolve_bingx_data_root(base_dir: Path | None = None) -> Path:
 
 DEFAULT_BINGX_DATA_ROOT = _resolve_bingx_data_root()
 DEFAULT_BINGX_MANIFEST = DEFAULT_BINGX_DATA_ROOT / "manifests" / "latest_manifest.json"
-DEFAULT_RECONCILE_DIR = Path("evidence/v3-17a")
+DEFAULT_RECONCILE_DIR = CACHE_DIR
 LIVE_SAMPLE_THRESHOLD = 60
 
 DRIFT_CAUSES: tuple[str, ...] = (
@@ -729,6 +738,33 @@ def _render_drawer(combo_row: dict[str, Any], rec: dict[str, Any], profile: str)
         "</div>",
         unsafe_allow_html=True,
     )
+    annual = combo_row.get("yearly_results") or []
+    if not annual:
+        return
+    years = [str(item["year"]) for item in annual]
+    pnls = [float(item["net"]) for item in annual]
+    fig_c = go.Figure()
+    fig_c.add_trace(
+        go.Scatter(
+            x=["0", *years],
+            y=[0.0, *accumulate(pnls)],
+            mode="lines+markers",
+            name="Lũy kế",
+            line=dict(color="#35d9ff", width=2.2),
+        )
+    )
+    fig_c.add_trace(
+        go.Bar(
+            x=years,
+            y=pnls,
+            name="Theo năm",
+            marker_color=["#36e394" if v >= 0 else "#ff6673" for v in pnls],
+            opacity=0.55,
+        )
+    )
+    fig_c.update_layout(title=f"Biểu đồ {ck} theo năm", barmode="overlay")
+    fig_c.update_yaxes(title_text="USD")
+    st.plotly_chart(style_plotly(fig_c, height=230), use_container_width=True, config={"displayModeBar": False})
 
 
 def render_one_page_terminal() -> None:
@@ -742,17 +778,31 @@ def render_one_page_terminal() -> None:
         st.error(all_signals.vi("no_runs"))
         return
 
-    h_col1, h_col2, h_col3 = st.columns([3.0, 1.5, 1.5])
+    h_col1, h_col2, h_col3 = st.columns([2.6, 1.8, 1.6])
     with h_col1:
         st.markdown('<div class="v3-brand">AUTOTRADE V3 · NINLAB TERMINAL</div>', unsafe_allow_html=True)
         st.subheader(all_signals.vi("ninlab_title"))
     with h_col2:
         run_ids = [r.run_id for r in runs]
+        run_by_id = {r.run_id: r for r in runs}
         default_idx = next((i for i, run_id in enumerate(run_ids) if run_id.endswith("__BASE")), 0)
+
+        def _format_run_label(run_id: str) -> str:
+            r = run_by_id.get(run_id)
+            if r is None:
+                return run_id
+            date_tag = r.generated_at_utc[:10] if r.generated_at_utc else ""
+            return (
+                f"{r.cost_profile} · PLUS49_GUARD17 ({date_tag})"
+                if date_tag
+                else f"{r.cost_profile} · PLUS49_GUARD17"
+            )
+
         sel_run_id = st.selectbox(
             all_signals.vi("ninlab_kpi_run_view"),
             run_ids,
             index=default_idx,
+            format_func=_format_run_label,
             label_visibility="collapsed",
         )
     with h_col3:
@@ -857,10 +907,19 @@ def render_one_page_terminal() -> None:
             [all_signals.vi("ninlab_filter_all"), all_signals.vi("ninlab_status_low_trades"), all_signals.vi("ninlab_status_synced"), all_signals.vi("ninlab_status_drift")],
         )
     with f3:
-        sort_f = st.selectbox(
-            all_signals.vi("ninlab_sort_label"),
-            [all_signals.vi("ninlab_sort_pnl_desc"), all_signals.vi("ninlab_sort_pnl_asc"), all_signals.vi("ninlab_sort_name")],
-        )
+        sort_options = [
+            all_signals.vi("ninlab_sort_pnl_desc"),
+            all_signals.vi("ninlab_sort_pnl_asc"),
+            all_signals.vi("ninlab_sort_name"),
+            "DEV giảm dần",
+            "VAL giảm dần",
+            "HOLDOUT giảm dần",
+            "Lệnh giảm dần",
+            "Thắng % giảm dần",
+            "PF giảm dần",
+            "Live (N) giảm dần",
+        ]
+        sort_f = st.selectbox(all_signals.vi("ninlab_sort_label"), sort_options)
     with f4:
         combo_keys_all = [str(c.get("combo_key", "")) for c in combos_raw]
         if "ninlab_drawer_sel" not in st.session_state or st.session_state["ninlab_drawer_sel"] not in (["—"] + combo_keys_all):
@@ -883,6 +942,20 @@ def render_one_page_terminal() -> None:
         filtered.sort(key=lambda x: float((x.get("own_entry_pnl") or {}).get("value") or 0.0), reverse=True)
     elif sort_f == all_signals.vi("ninlab_sort_pnl_asc"):
         filtered.sort(key=lambda x: float((x.get("own_entry_pnl") or {}).get("value") or 0.0))
+    elif sort_f == "DEV giảm dần":
+        filtered.sort(key=lambda x: float((x.get("dev_net_own") or {}).get("value") or 0.0), reverse=True)
+    elif sort_f == "VAL giảm dần":
+        filtered.sort(key=lambda x: float((x.get("val_net_own") or {}).get("value") or 0.0), reverse=True)
+    elif sort_f == "HOLDOUT giảm dần":
+        filtered.sort(key=lambda x: float((x.get("holdout_net_own") or {}).get("value") or 0.0), reverse=True)
+    elif sort_f == "Lệnh giảm dần":
+        filtered.sort(key=lambda x: int((x.get("entries") or {}).get("value") or 0), reverse=True)
+    elif sort_f == "Thắng % giảm dần":
+        filtered.sort(key=lambda x: float((x.get("leg_win_rate_pct") or {}).get("value") or 0.0), reverse=True)
+    elif sort_f == "PF giảm dần":
+        filtered.sort(key=lambda x: float((x.get("net_pf_leg") or {}).get("value") or 0.0), reverse=True)
+    elif sort_f == "Live (N) giảm dần":
+        filtered.sort(key=lambda x: int(((rec.get("combo_live") or {}).get(str(x.get("combo_key", ""))) or {}).get("trades") or 0), reverse=True)
     else:
         filtered.sort(key=lambda x: str(x.get("combo_key", "")))
 
@@ -966,68 +1039,105 @@ def render_one_page_terminal() -> None:
     cur_commit = all_signals.current_git_commit()
     if selected.code_dirty:
         st.error(all_signals.vi("dirty_run_warning"))
-    if cur_commit and selected.git_commit and cur_commit != selected.git_commit:
-        st.warning(f"{all_signals.vi('commit_mismatch_warning')} ({selected.git_commit[:8]} ≠ {cur_commit[:8]})")
 
-    f_info, f_btn0, f_btn1, f_btn2 = st.columns([2.9, 1.1, 0.8, 1.2])
-    tol_cfg = load_tolerances()
-    sync_state = read_sync_state(DEFAULT_RECONCILE_DIR)
-    last_sync_utc = sync_state.get("finished_at_utc") or freshness.get("collected_at")
-    fresh_lvl, last_vn_str, fresh_desc = evaluate_sync_freshness(
-        last_sync_utc,
-        warn_hours=float(tol_cfg.get("sync_warn_hours", 6)),
-        critical_hours=float(tol_cfg.get("sync_critical_hours", 24)),
-    )
-    fresh_cls = "nl-good" if fresh_lvl == "GREEN" else ("nl-warn" if fresh_lvl == "AMBER" else "nl-bad")
-
-    if sync_state.get("status") == "SUCCESS":
-        fin_ts = sync_state.get("finished_at_utc")
-        if fin_ts and st.session_state.get("ninlab_last_reloaded_sync") != fin_ts:
-            st.session_state["ninlab_last_reloaded_sync"] = fin_ts
-            st.cache_data.clear()
-            st.rerun()
-
-    with f_info:
-        sync_status_msg = str(sync_state.get("message_vi") or "")
-        sync_badge_html = (
-            f" · <span class='{'nl-good' if sync_state.get('status')=='SUCCESS' else ('nl-bad' if sync_state.get('status')=='ERROR' else 'nl-warn')}'>"
-            f"{html.escape(sync_status_msg)}</span>"
-            if sync_status_msg
-            else ""
+    @st.fragment(run_every=1.0)
+    def _render_task_footer() -> None:
+        tol_cfg = load_tolerances()
+        sync_state = read_sync_state(DEFAULT_RECONCILE_DIR)
+        last_sync_utc = sync_state.get("last_sync_success_utc")
+        fresh_lvl, last_vn_str, fresh_desc = evaluate_sync_freshness(
+            last_sync_utc,
+            warn_hours=float(tol_cfg.get("sync_warn_hours", 6)),
+            critical_hours=float(tol_cfg.get("sync_critical_hours", 24)),
         )
+        fresh_cls = "nl-good" if fresh_lvl == "GREEN" else ("nl-warn" if fresh_lvl == "AMBER" else "nl-bad")
+        status = str(sync_state.get("status") or "IDLE")
+        running = status == "RUNNING"
+
+        if status == "SUCCESS":
+            fin_ts = sync_state.get("finished_at_utc")
+            if fin_ts and st.session_state.get("ninlab_last_reloaded_task") != fin_ts:
+                st.session_state["ninlab_last_reloaded_task"] = fin_ts
+                st.cache_data.clear()
+                st.rerun()
+
+        status_cls = "nl-good" if status == "SUCCESS" else ("nl-warn" if status in {"IDLE", "RUNNING"} else "nl-bad")
+        elapsed = float(sync_state.get("elapsed_seconds") or 0.0)
+        records = sync_state.get("records_new")
+        records_text = f" · +{int(records):,} bản ghi" if records is not None else ""
+        stage_text = str(sync_state.get("stage") or "idle")
+        task_message = str(sync_state.get("message_vi") or "")
+        stage_results = sync_state.get("stage_results") or []
+        result_text = " · ".join(f"{r.get('stage')}: ✓" for r in stage_results[-4:])
+        latest_data = format_vn_time(sync_state.get("latest_data_utc"))
+        last_forward = format_vn_time(sync_state.get("last_forward_success_utc"))
+
         st.markdown(
             f'<div class="nl-footer">'
-            f"<span class='{fresh_cls}'>{html.escape(RECONCILE_LABELS_VI['sync_last_at'].format(time=last_vn_str))} ({html.escape(fresh_desc)})</span>"
-            f"{sync_badge_html}<br>"
+            f"<span class='{fresh_cls}'>Đồng bộ live thành công gần nhất: {html.escape(last_vn_str)} ({html.escape(fresh_desc)})</span><br>"
+            f"Forward PLUS49 thành công gần nhất: <strong>{html.escape(last_forward)}</strong> · "
+            f"Dữ liệu giao dịch mới nhất: <strong>{html.escape(latest_data)}</strong><br>"
+            f"<span class='{status_cls}'>{html.escape(status)} · {html.escape(stage_text)} · {elapsed:.1f}s{html.escape(records_text)} · {html.escape(task_message)}</span>"
+            f"{('<br>' + html.escape(result_text)) if result_text else ''}<br>"
+            f"Baseline kết thúc: <code>2026-11-01T00:00:00Z</code> · "
+            f"commit baseline: <code>{html.escape(selected.git_commit[:12])}</code> · "
+            f"commit code hiện tại: <code>{html.escape((cur_commit or '—')[:12])}</code><br>"
             f"run_id: <code>{html.escape(selected.run_id)}</code> · "
-            f"commit: <code>{html.escape(selected.git_commit[:12])}</code> · "
-            f"sinh: <code>{html.escape(selected.generated_at_utc[:19])}</code> · "
             f"băm chi phí: <code>{html.escape(selected.cost_profile_hash[:12])}</code>"
             f"</div>",
             unsafe_allow_html=True,
         )
-    with f_btn0:
-        if st.button(RECONCILE_LABELS_VI["sync_btn_label"], use_container_width=True):
-            accepted, msg = trigger_manual_sync(
-                repo_root=Path.cwd(),
-                data_root=_resolve_bingx_data_root(),
-                evidence_dir=DEFAULT_RECONCILE_DIR,
-                cooldown_seconds=int(tol_cfg.get("sync_cooldown_seconds", 60)),
-            )
-            if accepted:
-                st.info(msg)
+
+        btn_sync, btn_forward, btn_reload, btn_cancel, btn_export = st.columns([1.0, 1.35, 0.85, 0.75, 1.15])
+        with btn_sync:
+            if st.button("Đồng bộ", use_container_width=True, disabled=running):
+                accepted, msg = trigger_manual_sync(
+                    repo_root=Path.cwd(), data_root=DEFAULT_RECONCILE_DIR,
+                    evidence_dir=DEFAULT_RECONCILE_DIR,
+                    cooldown_seconds=int(tol_cfg.get("sync_cooldown_seconds", 60)),
+                )
+                (st.info if accepted else st.warning)(msg)
                 st.rerun()
-            else:
-                st.warning(msg)
-    with f_btn1:
-        if st.button(all_signals.vi("reload"), use_container_width=True):
-            st.cache_data.clear()
-            st.rerun()
-    with f_btn2:
-        st.download_button(
-            all_signals.vi("export_ai_json"),
-            data=plus44_source.payload_bytes(payload),
-            file_name=f"{selected.run_id}_dashboard.json",
-            mime="application/json",
-            use_container_width=True,
-        )
+        with btn_forward:
+            if st.button("Cập nhật Forward", use_container_width=True, disabled=running):
+                accepted, msg = trigger_forward_update(
+                    repo_root=Path.cwd(), data_root=_resolve_bingx_data_root(),
+                    evidence_dir=DEFAULT_RECONCILE_DIR,
+                    cooldown_seconds=int(tol_cfg.get("sync_cooldown_seconds", 60)),
+                )
+                (st.info if accepted else st.warning)(msg)
+                st.rerun()
+        with btn_reload:
+            if st.button("Tải lại", use_container_width=True):
+                st.cache_data.clear()
+                st.rerun()
+        with btn_cancel:
+            if running and st.button("Hủy", use_container_width=True, type="secondary"):
+                accepted, msg = cancel_active_task(DEFAULT_RECONCILE_DIR)
+                (st.info if accepted else st.warning)(msg)
+                st.rerun()
+        with btn_export:
+            st.download_button(
+                all_signals.vi("export_ai_json"), data=plus44_source.payload_bytes(payload),
+                file_name=f"{selected.run_id}_dashboard.json", mime="application/json",
+                use_container_width=True,
+            )
+
+    with st.expander("Đối chiếu PLUS49 · PostgreSQL Nhân Hòa", expanded=True):
+        try:
+            live_snapshot = read_cache(DEFAULT_RECONCILE_DIR)
+        except (LiveAPIError, OSError, ValueError):
+            st.error("Cache đối chiếu chưa qua kiểm tra toàn vẹn.")
+            live_snapshot = None
+        if live_snapshot:
+            st.caption(f"Nguồn HTTPS {live_snapshot['source_id']} · {live_snapshot['meta']['consistency']}")
+            report = live_snapshot["report"]
+            st.table([{"Lớp": layer, "Trạng thái": report[layer]["status"]} for layer in ("L1", "L2", "L3", "L4", "L5")])
+            st.json({"Độ phủ": live_snapshot["coverage"], "M15": report["L1"]["symbols"],
+                     "Tín hiệu": report["L2"], "Execution Guard": report["L3"]}, expanded=False)
+            if report["trades"]:
+                st.json(report["trades"], expanded=False)
+        else:
+            st.info("Chưa có snapshot Live từ API Nhân Hòa.")
+
+    _render_task_footer()
