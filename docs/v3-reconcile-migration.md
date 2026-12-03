@@ -1,0 +1,9 @@
+# V3 reconciliation transport — draft, not runtime acceptance
+
+Private GET endpoints: /api/v3/reconcile/meta and /api/v3/reconcile/rows/{source}. Required configuration: RECONCILE_READ_TOKEN (random 32+ characters), RECONCILE_SOURCE_ID (operator-verified DB identity label), RECONCILE_DATABASE_URL (dedicated internal Nhân Hòa PostgreSQL read-only role). No fallback to DATABASE_URL or Supabase. Never commit secrets. Use HTTPS via existing ingress. The source label is not proof of DB identity: verify on host before activation.
+
+Allow SELECT only on autotrade_v3.candles, strategy_signals, execution_guard_orders, execution_orders, execution_results, execution_finances. Do not relax RLS or grant writes; DBA must verify effective SELECT rights. No schema migration is applied automatically. API uses isolated one-connection pool, one concurrent request, 3s statement timeout, bounded 31-day windows, keyset pagination and no raw payload dumps. Existing dashboard and trading routes remain unchanged.
+
+The API is NOT a point-in-time snapshot. Mutable rows use updated_at/recorded_at; candle/signal rows use event time. Local integration must use a fixed upper bound, overlap and periodic re-sweeps, stable-key upsert and atomic cache publication. Late historical changes, missing warmup, missing exchange fills/position history, or registry identity not verified must remain PARTIAL/INCONCLUSIVE. No empty page is proof of historical coverage.
+
+Before merge/deploy: run offline tests and actual isolated PostgreSQL schema/permission/plan tests; verify query latency on representative data, add appropriate reviewed indexes if needed. Verify production source, SHA and registry with host operator; compare actual sample rows. Do not deploy until Owner explicitly authorizes and prior tests pass. Never touch strategy, order placement, guard decisions, baseline or exchange state.
