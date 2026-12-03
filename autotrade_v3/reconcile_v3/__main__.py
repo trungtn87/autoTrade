@@ -34,7 +34,7 @@ def cmd_refresh(
     sub_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     if not skip_collector:
         proc = subprocess.run(
-            [sys.executable, "-m", "autotrade_v3.collector_v3", "run"],
+            [sys.executable, "-m", "autotrade_v3.collector_v3", "run", "--data-dir", str(data_root)],
             cwd=str(repo_root),
             capture_output=True,
             text=True,
