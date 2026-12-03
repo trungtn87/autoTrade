@@ -23,6 +23,13 @@ COPY autotrade_v2/app/ /app/autotrade_v2/app/
 COPY autotrade_v2/analytics/ /app/autotrade_v2/analytics/
 COPY dashboard/autotrade_live/ /app/dashboard/autotrade_live/
 
+# Optional revision supplied by the hosting build system; never fabricate a SHA.
+ARG SOURCE_COMMIT
+ARG GIT_COMMIT
+ARG COOLIFY_COMMIT
+ARG GITHUB_SHA
+ARG COMMIT_SHA
+ENV AUTOTRADE_IMAGE_REVISION=${SOURCE_COMMIT:-${GIT_COMMIT:-${COOLIFY_COMMIT:-${GITHUB_SHA:-${COMMIT_SHA}}}}}
 RUN useradd --system --uid 10001 --create-home service && chown -R service:service /app
 USER service
 EXPOSE 8000

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import hmac
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from functools import lru_cache
@@ -13,10 +14,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, text
 
 from autotrade_v3.live.strategy_registry import DEFAULT_REGISTRY, load_registry
+from .data import database_url
 
 
 router = APIRouter(prefix="/api/v3/reconcile")
 _slots = BoundedSemaphore(1)
+DEFAULT_SOURCE_ID = "nhanhoa-autotrade-v3"
 # table: (source clock column, stable key, approved columns)
 SOURCES = {
     "candles": ("close_time", "symbol", "symbol timeframe open_time open high low close volume close_time"),
@@ -29,8 +32,8 @@ SOURCES = {
 
 def _auth(authorization: str) -> str:
     token = os.getenv("RECONCILE_READ_TOKEN", "")
-    source = os.getenv("RECONCILE_SOURCE_ID", "").strip()
-    if len(token) < 32 or not source:
+    source = os.getenv("RECONCILE_SOURCE_ID", "").strip() or DEFAULT_SOURCE_ID
+    if len(token) < 32:
         raise HTTPException(503, "Reconciliation is not configured")
     if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
         raise HTTPException(401, "Unauthorized")
@@ -38,17 +41,29 @@ def _auth(authorization: str) -> str:
 
 @lru_cache(maxsize=1)
 def _engine():
-    url = os.getenv("RECONCILE_DATABASE_URL", "").strip()
+    url = os.getenv("RECONCILE_DATABASE_URL", "").strip() or database_url()
     if url.startswith("postgres://"):
         url = "postgresql+psycopg://" + url[len("postgres://"):]
     elif url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
     if not url.startswith("postgresql+psycopg://"):
-        raise RuntimeError("Dedicated reconciliation DB is not configured")
+        raise RuntimeError("Reconciliation PostgreSQL is not configured")
     return create_engine(url, pool_size=1, max_overflow=0, pool_timeout=2,
                          pool_pre_ping=True, connect_args={"connect_timeout": 3,
                          "prepare_threshold": None,
                          "options": "-c statement_timeout=3000 -c default_transaction_read_only=on"})
+
+def _build_identity() -> tuple[str | None, str]:
+    # Build-injected metadata is preferred to hosting runtime metadata.
+    # A missing or invalid SHA is unknown, not a verified revision.
+    for name in ("RECONCILE_BUILD_SHA", "AUTOTRADE_IMAGE_REVISION",
+                 "SOURCE_COMMIT", "GIT_COMMIT", "COOLIFY_COMMIT",
+                 "GITHUB_SHA", "COMMIT_SHA", "RAILWAY_GIT_COMMIT_SHA",
+                 "RENDER_GIT_COMMIT"):
+        value = os.getenv(name, "").strip().lower()
+        if re.fullmatch(r"[0-9a-f]{40}", value):
+            return value, name
+    return None, "unavailable"
 
 def _encode(value):
     if isinstance(value, Decimal):
@@ -67,6 +82,7 @@ def meta(authorization: str = Header(default="")):
         registry = load_registry(os.getenv("V3_STRATEGY_REGISTRY", DEFAULT_REGISTRY).strip().upper())
     except ValueError:
         raise HTTPException(503, "Reconciliation registry unavailable") from None
+    build_sha, build_sha_source = _build_identity()
     return _response({
         "schema": 1, "source_id": source, "sources": list(SOURCES),
         "source_clocks": {name: spec[0] for name, spec in SOURCES.items()},
@@ -78,7 +94,9 @@ def meta(authorization: str = Header(default="")):
              "tp_pct": c.tp_pct, "sl_pct": c.sl_pct, "exit_mode": c.exit_mode, "rr_ratio": c.rr_ratio}
             for c in registry.combos
         ],
-        "build_sha": os.getenv("RECONCILE_BUILD_SHA") or None,
+        "build_sha": build_sha,
+        "build_sha_source": build_sha_source,
+        "db_connection_mode": "dedicated" if os.getenv("RECONCILE_DATABASE_URL", "").strip() else "shared_engine_credentials_read_only_transaction",
         "optional_evidence": {"exchange_fills": "not_exported", "position_history": "not_exported"},
         "server_time_ms": int(datetime.now(timezone.utc).timestamp() * 1000),
     })

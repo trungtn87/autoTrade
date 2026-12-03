@@ -54,3 +54,59 @@ def test_page_and_read_only(monkeypatch):
     assert calls[0][0] == "SET TRANSACTION READ ONLY"
     assert calls[1][1]["limit"] == 2
     assert "SELECT *" not in calls[1][0]
+
+
+def test_one_token_uses_default_source(monkeypatch):
+    monkeypatch.setenv("RECONCILE_READ_TOKEN", "x" * 32)
+    monkeypatch.delenv("RECONCILE_SOURCE_ID", raising=False)
+    app = FastAPI()
+    app.include_router(api.router)
+    client = TestClient(app)
+    assert client.get("/api/v3/reconcile/meta").status_code == 401
+    data = client.get("/api/v3/reconcile/meta",
+                      headers={"Authorization": "Bearer " + "x" * 32}).json()
+    assert data["source_id"] == "nhanhoa-autotrade-v3"
+
+
+def test_shared_engine_credentials_keep_read_only_pool(monkeypatch):
+    monkeypatch.delenv("RECONCILE_DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://fixture/engine")
+    captured = []
+    sentinel = object()
+
+    def create(url, **kwargs):
+        captured.append((url, kwargs))
+        return sentinel
+
+    monkeypatch.setattr(api, "create_engine", create)
+    api._engine.cache_clear()
+    try:
+        assert api._engine() is sentinel
+        url, kwargs = captured[0]
+        assert url == "postgresql+psycopg://fixture/engine"
+        assert kwargs["pool_size"] == 1
+        assert kwargs["max_overflow"] == 0
+        assert "default_transaction_read_only=on" in kwargs["connect_args"]["options"]
+        assert "statement_timeout=3000" in kwargs["connect_args"]["options"]
+        api._engine.cache_clear()
+        monkeypatch.setenv("RECONCILE_DATABASE_URL", "postgres://fixture/readonly")
+        assert api._engine() is sentinel
+        assert captured[1][0] == "postgresql+psycopg://fixture/readonly"
+    finally:
+        api._engine.cache_clear()
+
+
+def test_build_identity_uses_valid_metadata_only(monkeypatch):
+    names = ("RECONCILE_BUILD_SHA", "AUTOTRADE_IMAGE_REVISION", "SOURCE_COMMIT",
+             "GIT_COMMIT", "COOLIFY_COMMIT", "GITHUB_SHA", "COMMIT_SHA",
+             "RAILWAY_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT")
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+    assert api._build_identity() == (None, "unavailable")
+    monkeypatch.setenv("SOURCE_COMMIT", "not-a-sha")
+    monkeypatch.setenv("COOLIFY_COMMIT", "a" * 40)
+    assert api._build_identity() == ("a" * 40, "COOLIFY_COMMIT")
+    monkeypatch.setenv("AUTOTRADE_IMAGE_REVISION", "b" * 40)
+    assert api._build_identity() == ("b" * 40, "AUTOTRADE_IMAGE_REVISION")
+    monkeypatch.setenv("RECONCILE_BUILD_SHA", "c" * 40)
+    assert api._build_identity() == ("c" * 40, "RECONCILE_BUILD_SHA")
