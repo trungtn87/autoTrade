@@ -132,24 +132,33 @@ function renderCombos(rows) {
     body.append(tr);
   }
 }
-function renderGuardStatus(guard) {
-  if (!$('guard-mode-pill')) return;
-  const mode = guard ? String(guard.mode || (guard.enabled === false ? 'off' : 'unknown')).toUpperCase() : '—';
-  setText('guard-mode-pill', mode);
-  const sc = guard?.strategy_counts || {};
-  if (sc.M3 !== undefined) {
-    setText('guard-strategy-counts', 'GUARD17 (M3:' + sc.M3 + ' · M2:' + sc.M2 + ' · M1:' + sc.M1 + ')');
+let monthlyEmptyMessage = 'Đang đọc dữ liệu…';
+function renderPerformance() {
+  renderCombos(comboRows);
+  const series = window.PnlChart.render(history, symbol);
+  setText('monthly-symbol', symbol.split('-')[0]);
+  if (!series.months.length) {
+    emptyRow('monthly-list', 6, monthlyEmptyMessage);
+    return;
   }
-  const c = guard?.data_available === false ? null : guard?.counts;
-  for (const [id, key] of [
-    ['guard-pending', 'pending_limit'], ['guard-wait', 'wait_confirm'],
-    ['guard-filled', 'filled'], ['guard-expired', 'expired_or_invalidated'],
-    ['guard-vetoed', 'vetoed'], ['guard-cancelled', 'cancelled'],
-    ['guard-reconcile', 'reconciliation_required']
-  ]) {
-    if ($(id)) setText(id, c?.[key] ?? '—');
+  const body = $('monthly-list');
+  body.replaceChildren();
+  for (const month of series.months) {
+    const [year, num] = month.key.split('-');
+    const tr = document.createElement('tr');
+    const th = $text('th', '', num + '/' + year);
+    th.scope = 'row';
+    tr.append(th);
+    for (const count of [month.wins + month.losses + month.flat, month.wins, month.losses, month.flat]) {
+      tr.append($text('td', '', count));
+    }
+    const pnl = $text('td', classFor(month.total), (month.estimated ? '≈ ' : '') + money(month.total));
+    if (month.estimated) pnl.title = 'Bao gồm PnL phân bổ ước tính.';
+    tr.append(pnl);
+    body.append(tr);
   }
 }
+
 function monthParts(month) { const p = month.split('-').map(Number); return {year:p[0],month:p[1]}; }
 function monthShift(value, delta) {
   const {year, month} = monthParts(value);
@@ -291,9 +300,8 @@ async function loadSymbol() {
       (row.symbol === 'BTC-USDT' || row.symbol === 'ETH-USDT') &&
       valid(row.entry_ms || row.exit_ms));
     comboRows = data.theory?.combos || [];
-    renderCombos(comboRows);
-    renderGuardStatus(data.execution_guard);
-    window.PnlChart.render(history, symbol);
+    monthlyEmptyMessage = 'Chưa có lệnh đóng đủ dữ liệu PnL.';
+    renderPerformance();
     const months = history.map(tradeDate).filter(Boolean).sort();
     if (months.length) firstMonth = months[0].slice(0, 7);
     selectedDay = chooseLatestDate();
@@ -310,8 +318,8 @@ async function loadSymbol() {
     if (token !== requestId) return;
     history = [];
     comboRows = [];
-    renderGuardStatus(null);
-    window.PnlChart.render(history, symbol);
+    monthlyEmptyMessage = 'Không đọc được dữ liệu.';
+    renderPerformance();
     emptyRow('combo-list', 7, 'Không đọc được dữ liệu.');
     emptyRow('history-list', 6, 'Không đọc được dữ liệu.');
     setText('combo-count', '—'); setText('history-count','—');
@@ -323,8 +331,7 @@ for (const name of ['BTC','ETH']) {
     if (symbol === name + '-USDT') return;
     symbol = name + '-USDT';
     setTabs();
-    renderCombos(comboRows);
-    window.PnlChart.render(history, symbol);
+    renderPerformance();
   });
 }
 $('prev-month').addEventListener('click', () => {

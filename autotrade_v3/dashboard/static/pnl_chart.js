@@ -22,6 +22,7 @@
   }
   function buildSeries(rows, symbol) {
     var buckets = new Map();
+    var months = new Map();
     var omitted = 0, estimated = 0, counted = 0;
     for (var row of rows || []) {
       if (row.symbol !== symbol || (row.status !== 'closed' && row.status !== 'estimated_closed')) continue;
@@ -35,13 +36,24 @@
       if (!bucket) { bucket = {total: 0, byCombo: new Map()}; buckets.set(day, bucket); }
       var pnl = Number(row.pnl);
       var combo = String(row.combo || 'Chưa phân loại');
+      var key = day.slice(0, 7);
+      var month = months.get(key);
+      if (!month) {
+        month = {key: key, wins: 0, losses: 0, flat: 0, total: 0, estimated: false};
+        months.set(key, month);
+      }
+      if (pnl > 0) month.wins++;
+      else if (pnl < 0) month.losses++;
+      else month.flat++;
+      month.total += pnl;
+      if (row.status === 'estimated_closed') month.estimated = true;
       bucket.total += pnl;
       bucket.byCombo.set(combo, (bucket.byCombo.get(combo) || 0) + pnl);
       counted += 1;
       if (row.status === 'estimated_closed') estimated += 1;
     }
     var days = [...buckets.keys()].sort();
-    if (!days.length) return {days: [], total: [], combos: [], counted: 0, omitted: omitted, estimated: 0, final: 0};
+    if (!days.length) return {days: [], total: [], combos: [], months: [], counted: 0, omitted: omitted, estimated: 0, final: 0};
     var start = new Date(Date.parse(days[0] + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
     var axes = [start, ...days];
     var combos = [...new Set([...buckets.values()].flatMap(x => [...x.byCombo.keys()]))]
@@ -59,6 +71,7 @@
       }
     }
     return {days: axes, total: total, combos: series, counted: counted,
+      months: [...months.values()].sort((a, b) => b.key.localeCompare(a.key)),
       omitted: omitted, estimated: estimated, final: running};
   }
   function node(name, attrs, content) {
@@ -175,6 +188,7 @@
       (data.omitted ? ' Không cộng ' + data.omitted + ' lệnh đóng chưa có PnL hoặc thời gian đóng.' : '') +
       ' Đường xanh ngọc là tổng; đường mảnh là từng Combo.';
     draw(data, select.value);
+    return data;
   }
   if (typeof document !== 'undefined') {
     var select = document.getElementById('pnl-combo-filter');
