@@ -9,9 +9,9 @@
 <title>Autotrade · Hiệu quả giao dịch</title>
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg">
-<link rel="stylesheet" href="/static/app.css?v=20261201-plus49-labels-v1">
-<script defer src="/static/pnl_chart.js?v=20261201-plus49-labels-v1"></script>
-<script defer src="/static/app.js?v=20261201-plus49-labels-v1"></script>
+<link rel="stylesheet" href="/static/app.css?v=20261209-monthly">
+<script defer src="/static/pnl_chart.js?v=20261209-monthly"></script>
+<script defer src="/static/app.js?v=20261209-monthly"></script>
 </head>
 <body>
 <main class="app">
@@ -66,20 +66,17 @@
       </table>
     </div>
   </section>
-  <section class="panel guard-status-panel" id="guard-panel" aria-labelledby="guard-heading">
+  <section class="panel" aria-labelledby="monthly-heading">
     <div class="section-head">
-      <div><div class="section-kicker">EXECUTION GUARD 15M</div><h2 id="guard-heading">Trạng thái Guard · <span id="guard-mode-pill" class="scope-pill">—</span></h2></div>
-      <span id="guard-strategy-counts" class="panel-count">GUARD17 (M3:7 · M2:6 · M1:4)</span>
+      <h2 id="monthly-heading">Hiệu quả theo tháng · <span id="monthly-symbol">BTC</span></h2>
     </div>
-    <div class="guard-counts-grid" aria-live="polite">
-      <div><small>Chờ Limit</small><strong id="guard-pending">—</strong></div>
-      <div><small>Chờ M15</small><strong id="guard-wait">—</strong></div>
-      <div><small>Đã khớp</small><strong id="guard-filled">—</strong></div>
-      <div><small>Hết hạn / mất hiệu lực</small><strong id="guard-expired">—</strong></div>
-      <div><small>Bị lọc M1/M2</small><strong id="guard-vetoed">—</strong></div>
-      <div><small>Đã hủy</small><strong id="guard-cancelled">—</strong></div>
+    <p class="section-note">Lệnh đã có PnL, theo tháng đóng lệnh (UTC+7).</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="monthly-heading">
+      <table class="monthly-table">
+        <thead><tr><th scope="col">Tháng</th><th scope="col">Số lệnh</th><th scope="col">Thắng</th><th scope="col">Thua</th><th scope="col">Hòa</th><th scope="col">PnL (USDT)</th></tr></thead>
+        <tbody id="monthly-list"><tr><td colspan="6" class="empty">Đang đọc dữ liệu…</td></tr></tbody>
+      </table>
     </div>
-    <div class="guard-reconcile-line"><span>Chưa đối soát xong</span><strong id="guard-reconcile">—</strong></div>
   </section>
   <section class="panel calendar-panel" id="history" aria-labelledby="history-heading">
     <div class="section-head">

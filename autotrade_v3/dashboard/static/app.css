@@ -329,13 +329,13 @@ footer p{margin:6px 0 0}
   color:#59e4d2;border-color:#277d79;text-decoration:none;font-weight:750}
 .top-actions .ai-link:hover{background:#1a3944}
 .top-actions .ai-link:focus-visible{outline:2px solid #66dcff;outline-offset:2px}
-.guard-counts-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.guard-counts-grid>div{border:1px solid #2b3d54;border-radius:10px;background:#101a2d;padding:10px 8px;text-align:center}
-.guard-counts-grid small{display:block;font-size:10px;color:#98aac1;margin-bottom:4px}
-.guard-reconcile-line{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 0;color:#98aac1;font-size:12px}
-.guard-reconcile-line strong{color:#eef5ff;font-variant-numeric:tabular-nums}
-.guard-counts-grid strong{font-size:17px;font-variant-numeric:tabular-nums;color:#eef5ff}
-@media(max-width:640px){.guard-counts-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.monthly-table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.monthly-table th,.monthly-table td{padding:10px 6px;white-space:nowrap}
+.monthly-table thead th{background:#1a2a40;color:#acc2db;font-size:11px}
+.monthly-table tbody th,.monthly-table td{border-top:1px solid #24394e}
+.monthly-table th:first-child{text-align:left}
+.monthly-table .empty{text-align:center;color:#8fa7bf;white-space:normal}
+@media(max-width:420px){.monthly-table th,.monthly-table td{padding:10px 3px}}
 @media(max-width:560px){
   .topbar{flex-wrap:wrap}
   .top-actions{width:100%}
