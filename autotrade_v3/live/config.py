@@ -88,8 +88,8 @@ class V3Settings:
     execution_guard_strategy_override: str = field(default_factory=lambda: os.getenv("V3_EXECUTION_GUARD_STRATEGY_OVERRIDE", "").strip())
 
     # Entry veto (D6 cross BTC/ETH ATR + ETH/C1 NO_SUN, see execution_guard/entry_veto.py).
-    # off (default) = no-op; shadow = log WOULD_BLOCK and trade as before; live = block the entry.
-    entry_veto_mode: str = field(default_factory=lambda: os.getenv("V3_ENTRY_VETO_MODE", "off").strip().lower())
+    # live (default) = block the entry; shadow = log WOULD_BLOCK and trade as before; off = no-op (rollback).
+    entry_veto_mode: str = field(default_factory=lambda: os.getenv("V3_ENTRY_VETO_MODE", "live").strip().lower())
 
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO").upper())
 
