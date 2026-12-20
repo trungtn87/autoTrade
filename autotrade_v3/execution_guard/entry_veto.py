@@ -73,6 +73,17 @@ def is_sunday_utc_ms(ts_ms: int) -> bool:
     return (_EPOCH + timedelta(milliseconds=int(ts_ms))).weekday() == 6
 
 
+def has_closed_bar(bars: pd.DataFrame | None, close_ms: int) -> bool:
+    """True when ``bars`` contains an M15 bar whose ``close_ms`` equals ``close_ms``."""
+    if bars is None or bars.empty:
+        return False
+    try:
+        _df, _open_ms, closes = _normalize_m15_frame(bars)
+    except (ValueError, KeyError):
+        return False
+    return bool(np.any(closes == int(close_ms)))
+
+
 def d6_peer_atr(
     peer_bars: pd.DataFrame | None,
     *,
@@ -182,6 +193,7 @@ __all__ = [
     "REASON_PEER_UNAVAILABLE",
     "d6_peer_atr",
     "evaluate_entry_veto",
+    "has_closed_bar",
     "is_sunday_utc_ms",
     "peer_symbol_for",
     "strategy_key_of",
