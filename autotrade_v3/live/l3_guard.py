@@ -31,6 +31,13 @@ from autotrade_v3.execution_guard import (
     get_guard_mode,
     parse_strategy_overrides,
 )
+from autotrade_v3.execution_guard.entry_veto import (
+    D6_STRATEGY_KEYS,
+    REASON_PEER_UNAVAILABLE,
+    EntryVetoDecision,
+    evaluate_entry_veto,
+    peer_symbol_for,
+)
 from autotrade_v3.execution_guard.registry import build_guard17_entries
 
 from .l4_control import ControlLog, L4Reader
@@ -79,6 +86,11 @@ class ExecutionGuardLive:
         self.overrides: dict[str, GuardMode] = parse_strategy_overrides(
             getattr(settings, "execution_guard_strategy_override", "")
         )
+        raw_veto = str(getattr(settings, "entry_veto_mode", "off") or "off").strip().lower()
+        if raw_veto not in ("off", "shadow", "live"):
+            log.error("V3_ENTRY_VETO_INVALID_MODE mode=%r fallback=off", raw_veto)
+            raw_veto = "off"
+        self.entry_veto_mode: str = raw_veto
         self.registry_hash: str = self._compute_reg_hash()
         self._lock = threading.RLock()
         self._latest_candles: dict[str, pd.DataFrame] = {}
@@ -179,12 +191,49 @@ class ExecutionGuardLive:
             except Exception as exc:
                 log.error("V3_GUARD_ALERT_FAILED kind=%s error=%s", kind, type(exc).__name__)
 
+    def _entry_veto(self, sig: V3Signal) -> EntryVetoDecision | None:
+        """Evaluate D6 / NO_SUN for a fresh entry. Fail-open on any internal error."""
+        if self.entry_veto_mode == "off":
+            return None
+        skey = canonical_strategy_key(sig.symbol, sig.combo)
+        peer_bars = None
+        if skey in D6_STRATEGY_KEYS:
+            peer = peer_symbol_for(sig.symbol)
+            peer_bars = self._get_candles(peer) if peer else None
+        try:
+            decision = evaluate_entry_veto(
+                symbol=sig.symbol,
+                combo_id=int(sig.combo),
+                side=sig.side.upper(),
+                signal_close_ms=int(sig.close_time),
+                peer_bars=peer_bars,
+            )
+        except Exception as exc:  # never let the veto break entry flow
+            log.error("V3_ENTRY_VETO_ERROR strategy_key=%s error=%s", skey, type(exc).__name__)
+            return None
+        if decision is None:
+            return None
+        if decision.reason == REASON_PEER_UNAVAILABLE:
+            log.warning("V3_ENTRY_VETO reason=%s action=FAIL_OPEN strategy_key=%s signal_close_ms=%s",
+                        decision.reason, decision.strategy_key, decision.signal_close_ms)
+        elif decision.blocked:
+            action = "BLOCKED" if self.entry_veto_mode == "live" else "WOULD_BLOCK"
+            log.warning("V3_ENTRY_VETO reason=%s action=%s strategy_key=%s signal_close_ms=%s peer_atr=%s",
+                        decision.reason, action, decision.strategy_key, decision.signal_close_ms,
+                        decision.peer_atr)
+        return decision
+
     def submit(self, sig: V3Signal, candles_df: pd.DataFrame | None = None):
         """Entry point wired cleanly as L2Strategy's executor target."""
         if self.executor is None:
             return None
         if candles_df is not None:
             self.update_candles(sig.symbol, candles_df)
+
+        # Entry veto runs before the Guard17 state machine (and before M0 passthrough).
+        veto = self._entry_veto(sig)
+        if veto is not None and veto.blocked and self.entry_veto_mode == "live":
+            return None
 
         skey = canonical_strategy_key(sig.symbol, sig.combo)
         eff_mode = self.effective_mode_for(sig.symbol, sig.combo)
