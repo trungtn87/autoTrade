@@ -222,9 +222,9 @@ def test_other_41_combos_are_untouched() -> None:
 # --------------------------------------------------------------------------- config
 
 
-def test_entry_veto_mode_defaults_to_off(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_entry_veto_mode_defaults_to_live(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("V3_ENTRY_VETO_MODE", raising=False)
-    assert V3Settings().entry_veto_mode == "off"
+    assert V3Settings().entry_veto_mode == "live"
 
 
 @pytest.mark.parametrize("mode", ["shadow", "live", " LIVE "])
