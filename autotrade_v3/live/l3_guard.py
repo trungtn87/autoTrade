@@ -35,7 +35,9 @@ from autotrade_v3.execution_guard.entry_veto import (
     D6_STRATEGY_KEYS,
     REASON_PEER_UNAVAILABLE,
     EntryVetoDecision,
+    REASON_D6,
     evaluate_entry_veto,
+    has_closed_bar,
     peer_symbol_for,
 )
 from autotrade_v3.execution_guard.registry import build_guard17_entries
@@ -67,6 +69,8 @@ class ExecutionGuardLive:
         candle_loader: Callable[[str], pd.DataFrame] | None = None,
         clock_ms: Callable[[], int] | None = None,
         poll_sleep_sec: float = 5.0,
+        peer_retry_attempts: int = 4,
+        peer_retry_sleep_sec: float = 1.0,
     ) -> None:
         self.settings = settings
         self.registry = registry
@@ -91,6 +95,13 @@ class ExecutionGuardLive:
             log.error("V3_ENTRY_VETO_INVALID_MODE mode=%r fallback=off", raw_veto)
             raw_veto = "off"
         self.entry_veto_mode: str = raw_veto
+        # D6 peer candles may lag when BTC/ETH close the same M15 bar: retry the loader briefly.
+        self.peer_retry_attempts: int = max(1, int(peer_retry_attempts))
+        self.peer_retry_sleep_sec: float = max(0.0, float(peer_retry_sleep_sec))
+        self._sleep: Callable[[float], None] = time.sleep
+        self._veto_counts: dict[str, int] = {
+            "blocked_d6": 0, "blocked_no_sun": 0, "would_block": 0, "peer_unavailable": 0,
+        }
         self.registry_hash: str = self._compute_reg_hash()
         self._lock = threading.RLock()
         self._latest_candles: dict[str, pd.DataFrame] = {}
@@ -191,6 +202,30 @@ class ExecutionGuardLive:
             except Exception as exc:
                 log.error("V3_GUARD_ALERT_FAILED kind=%s error=%s", kind, type(exc).__name__)
 
+    def _peer_candles(self, peer: str, close_ms: int) -> pd.DataFrame | None:
+        """Peer M15 bars containing ``close_ms``; re-load from the loader when the cache is stale."""
+        df = self._get_candles(peer)
+        if has_closed_bar(df, close_ms) or self.candle_loader is None:
+            return df
+        for attempt in range(self.peer_retry_attempts):
+            try:
+                fresh = self.candle_loader(peer.upper())
+            except Exception as exc:
+                log.warning("V3_ENTRY_VETO_PEER_LOAD_FAILED peer=%s error=%s", peer, type(exc).__name__)
+                fresh = None
+            if fresh is not None and not fresh.empty:
+                self.update_candles(peer, fresh)
+                df = fresh
+                if has_closed_bar(fresh, close_ms):
+                    return fresh
+            if attempt < self.peer_retry_attempts - 1 and self.peer_retry_sleep_sec > 0:
+                self._sleep(self.peer_retry_sleep_sec)
+        return df
+
+    def _count_veto(self, key: str) -> None:
+        with self._lock:
+            self._veto_counts[key] += 1
+
     def _entry_veto(self, sig: V3Signal) -> EntryVetoDecision | None:
         """Evaluate D6 / NO_SUN for a fresh entry. Fail-open on any internal error."""
         if self.entry_veto_mode == "off":
@@ -199,7 +234,7 @@ class ExecutionGuardLive:
         peer_bars = None
         if skey in D6_STRATEGY_KEYS:
             peer = peer_symbol_for(sig.symbol)
-            peer_bars = self._get_candles(peer) if peer else None
+            peer_bars = self._peer_candles(peer, int(sig.close_time)) if peer else None
         try:
             decision = evaluate_entry_veto(
                 symbol=sig.symbol,
@@ -214,13 +249,27 @@ class ExecutionGuardLive:
         if decision is None:
             return None
         if decision.reason == REASON_PEER_UNAVAILABLE:
-            log.warning("V3_ENTRY_VETO reason=%s action=FAIL_OPEN strategy_key=%s signal_close_ms=%s",
-                        decision.reason, decision.strategy_key, decision.signal_close_ms)
+            action = "FAIL_OPEN"
+            self._count_veto("peer_unavailable")
         elif decision.blocked:
             action = "BLOCKED" if self.entry_veto_mode == "live" else "WOULD_BLOCK"
-            log.warning("V3_ENTRY_VETO reason=%s action=%s strategy_key=%s signal_close_ms=%s peer_atr=%s",
-                        decision.reason, action, decision.strategy_key, decision.signal_close_ms,
-                        decision.peer_atr)
+            if action == "WOULD_BLOCK":
+                self._count_veto("would_block")
+            else:
+                self._count_veto("blocked_d6" if decision.reason == REASON_D6 else "blocked_no_sun")
+        else:
+            return decision
+        log.warning("V3_ENTRY_VETO reason=%s action=%s strategy_key=%s signal_close_ms=%s peer_atr=%s",
+                    decision.reason, action, decision.strategy_key, decision.signal_close_ms, decision.peer_atr)
+        self.control.report(
+            "L3", "entry_veto",
+            f"{decision.reason} {action} {decision.strategy_key} signal_close_ms={decision.signal_close_ms}"
+            f" peer_atr={decision.peer_atr}",
+            symbol=sig.symbol, event_id=sig.event_id, error_code=decision.reason,
+            details={"action": action, "mode": self.entry_veto_mode, "reason": decision.reason,
+                     "strategy_key": decision.strategy_key, "signal_close_ms": decision.signal_close_ms,
+                     "peer_atr": decision.peer_atr},
+        )
         return decision
 
     def submit(self, sig: V3Signal, candles_df: pd.DataFrame | None = None):
@@ -524,6 +573,8 @@ class ExecutionGuardLive:
                     counts["shadow"] += 1
         except Exception:
             pass
+        with self._lock:
+            veto_counts = dict(self._veto_counts)
         return {
             "version": GUARD17_VERSION,
             "enabled": self.enabled,
@@ -531,4 +582,5 @@ class ExecutionGuardLive:
             "registry_hash": self.registry_hash,
             "overrides": dict(self.overrides),
             "counts": counts,
+            "entry_veto": {"mode": self.entry_veto_mode, **veto_counts},
         }

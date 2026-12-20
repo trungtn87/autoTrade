@@ -295,3 +295,101 @@ def test_submit_passes_non_vetoed_signal_in_live_mode() -> None:
     guard.update_candles("ETH-USDT", peer)
     guard.submit(_signal(_sig_close_ms(peer)))
     assert len(recorder.calls) == 1
+
+
+# --------------------------------------------------------------------------- stale peer cache + status
+
+
+def _guard_with_loader(loader_frames: list[pd.DataFrame | None], mode: str = "live"):
+    _s, _reg, _store, _client, _executor, guard, _now = _make_guard_env()
+    recorder = _RecordingExecutor()
+    guard.executor = recorder
+    guard.entry_veto_mode = mode
+    guard._sleep = lambda _sec: None
+    calls: list[str] = []
+
+    def loader(symbol: str):
+        calls.append(symbol)
+        idx = min(len(calls) - 1, len(loader_frames) - 1)
+        return loader_frames[idx]
+
+    guard.candle_loader = loader
+    return guard, recorder, calls
+
+
+def test_stale_peer_cache_is_reloaded_and_veto_applies() -> None:
+    fresh = _peer_frame(last_close=99.0)           # has the signal bar, D6 veto
+    stale = fresh.iloc[:-1].reset_index(drop=True)  # cache misses the just-closed bar
+    guard, recorder, calls = _guard_with_loader([stale, fresh])
+    guard.update_candles("ETH-USDT", stale)
+
+    guard.submit(_signal(_sig_close_ms(fresh)))
+
+    assert calls == ["ETH-USDT", "ETH-USDT"]  # first load still stale, second has the bar
+    assert recorder.calls == []                 # blocked, not fail-open
+    st = guard.status()["entry_veto"]
+    assert st["blocked_d6"] == 1 and st["peer_unavailable"] == 0
+
+
+def test_peer_still_missing_after_retries_fails_open() -> None:
+    fresh = _peer_frame(last_close=99.0)
+    stale = fresh.iloc[:-1].reset_index(drop=True)
+    guard, recorder, calls = _guard_with_loader([stale])
+    guard.update_candles("ETH-USDT", stale)
+
+    guard.submit(_signal(_sig_close_ms(fresh)))
+
+    assert len(calls) == guard.peer_retry_attempts
+    assert len(recorder.calls) == 1             # fail-open: entry goes through
+    assert guard.status()["entry_veto"]["peer_unavailable"] == 1
+
+
+def test_fresh_peer_cache_does_not_call_loader() -> None:
+    fresh = _peer_frame(last_close=99.5)
+    guard, recorder, calls = _guard_with_loader([fresh])
+    guard.update_candles("ETH-USDT", fresh)
+    guard.submit(_signal(_sig_close_ms(fresh)))
+    assert calls == []
+    assert len(recorder.calls) == 1
+
+
+def test_status_exposes_entry_veto_counters_and_control_events() -> None:
+    peer = _peer_frame(last_close=99.0)
+    guard, recorder, _calls = _guard_with_loader([peer], mode="shadow")
+    guard.update_candles("ETH-USDT", peer)
+    guard.submit(_signal(_sig_close_ms(peer)))  # shadow: WOULD_BLOCK, still forwarded
+    assert len(recorder.calls) == 1
+
+    st = guard.status()["entry_veto"]
+    assert st == {"mode": "shadow", "blocked_d6": 0, "blocked_no_sun": 0, "would_block": 1, "peer_unavailable": 0}
+    events = [r for r in guard.control.recent if r["step"] == "entry_veto"]
+    assert events and events[-1]["error_code"] == REASON_D6
+    assert events[-1]["details"]["action"] == "WOULD_BLOCK"
+
+
+def test_no_sun_block_counts_and_control_event() -> None:
+    _s, _reg, _store, _client, _executor, guard, _now = _make_guard_env()
+    recorder = _RecordingExecutor()
+    guard.executor = recorder
+    guard.entry_veto_mode = "live"
+    sunday_sig = _ms(2026, 1, 4, 12) - 1
+    guard.submit(_signal(sunday_sig, symbol="ETH-USDT", combo=1))
+    assert recorder.calls == []
+    st = guard.status()["entry_veto"]
+    assert st["blocked_no_sun"] == 1 and st["mode"] == "live"
+    assert any(r["error_code"] == REASON_NO_SUN for r in guard.control.recent)
+
+
+def test_engine_status_endpoint_includes_entry_veto() -> None:
+    import os
+    if any(os.getenv(k) for k in ("DATABASE_URL", "BINGX_API_KEY")):
+        pytest.skip("offline only")
+    from fastapi.testclient import TestClient
+    from autotrade_v3.live.app import Runtime, create_app
+    from autotrade_v3.live.tests import fakes
+
+    rt = Runtime(settings=fakes.settings(bingx_api_key="", bingx_api_secret=""), client=fakes.FakeBingX())
+    with TestClient(create_app(rt)) as c:
+        ev = c.get("/status").json()["execution_guard"]["entry_veto"]
+    assert set(ev) == {"mode", "blocked_d6", "blocked_no_sun", "would_block", "peer_unavailable"}
+    assert ev["mode"] in ("off", "shadow", "live")
