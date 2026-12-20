@@ -1,0 +1,149 @@
+{
+  "bingx_forward_candles": {
+    "BTC-USDT": [
+      45424,
+      "2026-11-01 00:00:00+00:00",
+      "2026-12-02 13:03:00+00:00"
+    ],
+    "ETH-USDT": [
+      45424,
+      "2026-11-01 00:00:00+00:00",
+      "2026-12-02 13:03:00+00:00"
+    ]
+  },
+  "c1_nosun_drop_signals": 64,
+  "d6_drop_signals": 83,
+  "d6_enabled_keys": [
+    "BTC/C14",
+    "ETH/TV07",
+    "ETH/TV08",
+    "ETH/TV09",
+    "ETH/TV17",
+    "ETH/TV22",
+    "ETH/TV30"
+  ],
+  "m1_hashes": {
+    "BTC-USDT": "fa8334d39a6518ddd8591d552075d576e460851ec22c5bba0ce26c3ae3c8cd95",
+    "ETH-USDT": "311d50b5a0b8f1bf3ff8d1d63a1c1ebdcdd7931a91b1803ce4b4220794ce3d16",
+    "qa": "a18fc2e1bf5985945fee6609847cce753cd319da74415dc23d4f4bae231487be"
+  },
+  "note_forward": "SIGNAL_LEDGER ends 2026-10-31; forward BingX M1 candles (2026-11-01..2026-12-02) have no precomputed signals in SIGNAL_LEDGER.",
+  "over_budget_tv": [
+    "BTC/TV03",
+    "BTC/TV21",
+    "BTC/TV27",
+    "BTC/TV28",
+    "ETH/TV31"
+  ],
+  "overlap_d6_c1_nosun": 0,
+  "overlap_d6_tv12": 0,
+  "overlap_tv12_c1_nosun": 0,
+  "replay_meta": {
+    "BASE__BASE": {
+      "accounting_passed": true,
+      "cost_profile_hash": "a6c0d5e2643abfce5643d1e788d05c9891ea278c33e42dc7fced1739411cac31",
+      "final_equity_engine": 3151.8022,
+      "m2m_dd_engine": 177.0117,
+      "peak_margin_usd": 76.0,
+      "signals": 7476,
+      "signed_funding_total_usd": 2.881377,
+      "trades": 7405
+    },
+    "BASE__C1_NOSUN": {
+      "accounting_passed": true,
+      "cost_profile_hash": "a6c0d5e2643abfce5643d1e788d05c9891ea278c33e42dc7fced1739411cac31",
+      "final_equity_engine": 3167.4736,
+      "m2m_dd_engine": 177.9285,
+      "peak_margin_usd": 76.0,
+      "signals": 7412,
+      "signed_funding_total_usd": 2.556038,
+      "trades": 7341
+    },
+    "BASE__D6": {
+      "accounting_passed": true,
+      "cost_profile_hash": "a6c0d5e2643abfce5643d1e788d05c9891ea278c33e42dc7fced1739411cac31",
+      "final_equity_engine": 3192.574,
+      "m2m_dd_engine": 175.6524,
+      "peak_margin_usd": 76.0,
+      "signals": 7393,
+      "signed_funding_total_usd": 2.457596,
+      "trades": 7322
+    },
+    "BASE__D6_C1_NOSUN": {
+      "accounting_passed": true,
+      "cost_profile_hash": "a6c0d5e2643abfce5643d1e788d05c9891ea278c33e42dc7fced1739411cac31",
+      "final_equity_engine": 3208.2454,
+      "m2m_dd_engine": 176.5692,
+      "peak_margin_usd": 76.0,
+      "signals": 7329,
+      "signed_funding_total_usd": 2.132257,
+      "trades": 7258
+    },
+    "BASE__D6_TV12": {
+      "accounting_passed": true,
+      "cost_profile_hash": "a6c0d5e2643abfce5643d1e788d05c9891ea278c33e42dc7fced1739411cac31",
+      "final_equity_engine": 3194.5474,
+      "m2m_dd_engine": 175.6524,
+      "peak_margin_usd": 74.0,
+      "signals": 7371,
+      "signed_funding_total_usd": 2.943922,
+      "trades": 7301
+    },
+    "STRESS__BASE": {
+      "accounting_passed": true,
+      "cost_profile_hash": "11cde69eb3c042674c379c66c3e1f736ce58eb58a005b38916f425ae0975361c",
+      "final_equity_engine": 2651.7291,
+      "m2m_dd_engine": 202.1319,
+      "peak_margin_usd": 74.0,
+      "signals": 7476,
+      "signed_funding_total_usd": 2.555501,
+      "trades": 7405
+    },
+    "STRESS__C1_NOSUN": {
+      "accounting_passed": true,
+      "cost_profile_hash": "11cde69eb3c042674c379c66c3e1f736ce58eb58a005b38916f425ae0975361c",
+      "final_equity_engine": 2669.3166,
+      "m2m_dd_engine": 202.7773,
+      "peak_margin_usd": 74.0,
+      "signals": 7412,
+      "signed_funding_total_usd": 2.230162,
+      "trades": 7341
+    },
+    "STRESS__D6": {
+      "accounting_passed": true,
+      "cost_profile_hash": "11cde69eb3c042674c379c66c3e1f736ce58eb58a005b38916f425ae0975361c",
+      "final_equity_engine": 2694.9885,
+      "m2m_dd_engine": 200.683,
+      "peak_margin_usd": 72.0,
+      "signals": 7393,
+      "signed_funding_total_usd": 2.16962,
+      "trades": 7322
+    },
+    "STRESS__D6_C1_NOSUN": {
+      "accounting_passed": true,
+      "cost_profile_hash": "11cde69eb3c042674c379c66c3e1f736ce58eb58a005b38916f425ae0975361c",
+      "final_equity_engine": 2712.576,
+      "m2m_dd_engine": 201.3284,
+      "peak_margin_usd": 72.0,
+      "signals": 7329,
+      "signed_funding_total_usd": 1.844281,
+      "trades": 7258
+    },
+    "STRESS__D6_TV12": {
+      "accounting_passed": true,
+      "cost_profile_hash": "11cde69eb3c042674c379c66c3e1f736ce58eb58a005b38916f425ae0975361c",
+      "final_equity_engine": 2697.6209,
+      "m2m_dd_engine": 200.683,
+      "peak_margin_usd": 72.0,
+      "signals": 7371,
+      "signed_funding_total_usd": 2.598017,
+      "trades": 7301
+    }
+  },
+  "research_commit": "b69b95438e9cc8badf7766d1ae258316a1fbae7e",
+  "run_baseline": "V3PLUS49_OFFICIAL__P3_PLUS49_GUARD17__BASE",
+  "script_sha256": "08c9fae2433c8e75e3794693359f773db78ba647e5a1a2f02a7d830f08eaf2d5",
+  "signal_ledger_max_utc": "2026-10-31 07:59:59.999000+00:00",
+  "tv12_vol180_drop_signals": 22,
+  "tv12_vol180_filled_drop": 21
+}
