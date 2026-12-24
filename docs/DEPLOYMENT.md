@@ -109,6 +109,20 @@ or rollback.
 
 ## Required cutover checks
 
+### PLUS61 step 2: nine new strategies (2026-12-24)
+
+`V3_LIVE_58_PLUS61_STEP2_V1` is the production default: `V3_LIVE_49_PLUS61_STEP1_V1`
+unchanged, plus N2 ETH H2, N4 BTC H1, N5 BTC H6, N6 ETH H2/H6, N7 BTC H6, N7 ETH
+H2/H4 and N8 BTC H6 (`l2_plus61_new.py`). TP and SL are sized per signal and set
+once at entry; no open order is edited. The registry `tp_pct`/`sl_pct` of these
+nine are only the widest allowed values. The guard uses the H1 rule for H2 and the
+H4 rule for H6, as the lab does.
+
+Not included: N3 BTC, N3 ETH and N5 ETH, which need breakeven or a time-stop.
+
+Rollback: `V3_STRATEGY_REGISTRY=V3_LIVE_49_PLUS61_STEP1_V1` and restart. Open
+positions keep their TP/SL.
+
 ### PLUS61 breakeven and time-stop, log only (2026-12-24)
 
 `V3_EXIT_PLAN_MODE=shadow` (default) logs when the 14 combos in
@@ -119,7 +133,7 @@ time. It has no exchange client and sends no order. Results are in
 
 ### PLUS61 step 1 cutover (2026-12-24)
 
-`V3_LIVE_49_PLUS61_STEP1_V1` is the production default: `V3_LIVE_49_PLUS49_GUARD17_V2`
+`V3_LIVE_49_PLUS61_STEP1_V1` was the production default: `V3_LIVE_49_PLUS49_GUARD17_V2`
 plus the overrides listed in its JSON. ETH C7 gets the lab TP/SL and the
 `NO_H4_ATR_Q90` entry filter; five ICT combos get the lab stop buffer, stop
 limits and RR. Guard modes do not change. Rollback:

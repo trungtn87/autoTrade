@@ -61,6 +61,9 @@ TIMEFRAME_SPECS: dict[str, TimeframeGuardSpec] = {
     "M15": TimeframeGuardSpec(k=1, retracement=0.382, ttl_min=30, tf_minutes=15, spec_compat="NATIVE_15M_M0_ONLY"),
     "1h": TimeframeGuardSpec(k=1, retracement=0.382, ttl_min=30, tf_minutes=60, spec_compat="STRICT_SPEC_HTF"),
     "H1": TimeframeGuardSpec(k=1, retracement=0.382, ttl_min=30, tf_minutes=60, spec_compat="STRICT_SPEC_HTF"),
+    # The lab evaluates H2 with the H1 rule and H6 with the H4 rule, bar length included.
+    "H2": TimeframeGuardSpec(k=1, retracement=0.382, ttl_min=30, tf_minutes=60, spec_compat="LAB_H1_PROXY"),
+    "H6": TimeframeGuardSpec(k=2, retracement=0.382, ttl_min=60, tf_minutes=240, spec_compat="LAB_H4_PROXY"),
     "H4": TimeframeGuardSpec(k=2, retracement=0.382, ttl_min=60, tf_minutes=240, spec_compat="STRICT_SPEC_HTF"),
     "H8": TimeframeGuardSpec(k=2, retracement=0.50, ttl_min=90, tf_minutes=480, spec_compat="STRICT_SPEC_HTF"),
     "H12": TimeframeGuardSpec(k=2, retracement=0.50, ttl_min=90, tf_minutes=720, spec_compat="APPROVED_H8_FALLBACK"),

@@ -69,7 +69,8 @@ class Lab5Engine:
     def __init__(self, registry: StrategyRegistry, strategy=None) -> None:
         tv21_specs = [c for c in registry.combos if c.signal_variant == "TV21"]
         ict_specs = [c for c in registry.combos if c.signal_variant == "PLUS49_ICT"]
-        lab_specs = [c for c in registry.combos if c.signal_variant not in {"TV21", "PLUS49_ICT"}]
+        new_specs = [c for c in registry.combos if c.signal_variant == "PLUS61_NEW"]
+        lab_specs = [c for c in registry.combos if c.signal_variant not in {"TV21", "PLUS49_ICT", "PLUS61_NEW"}]
 
         if strategy is None and lab_specs:
             from autotrade_v3.lab.v3_lab_5_loader import load_v3_lab_5_strategy
@@ -110,6 +111,11 @@ class Lab5Engine:
             from .l2_plus49_ict import Plus49ICTEngine
 
             self.ict_engine = Plus49ICTEngine(ict_specs, registry.version)
+        self.new_engine = None
+        if new_specs:
+            from .l2_plus61_new import Plus61NewEngine
+
+            self.new_engine = Plus61NewEngine(new_specs, registry.version)
 
     def calculate(self, symbol: str, frames: dict[str, pd.DataFrame], *, use_gate: bool = True) -> list[V3Signal]:
         """Evaluate only this symbol's latest closed M15 bar; never gate on the other symbol.
@@ -131,7 +137,9 @@ class Lab5Engine:
         lab_symbol_combos = [(sym, cid) for (sym, cid) in lab_allowed if sym == symbol]
         tv21_symbol_configs = [cfg for (sym, _), cfg in sorted(tv21_configs.items()) if sym == symbol]
         has_ict = bool(ict_engine and any(sym == symbol for sym, _ in ict_engine.specs))
-        if not lab_symbol_combos and not tv21_symbol_configs and not has_ict:
+        new_engine = getattr(self, "new_engine", None)
+        has_new = bool(new_engine and any(sym == symbol for sym, _ in new_engine.specs))
+        if not lab_symbol_combos and not tv21_symbol_configs and not has_ict and not has_new:
             return []
 
         out: list[V3Signal] = []
@@ -193,6 +201,8 @@ class Lab5Engine:
                 )
         if has_ict:
             out.extend(ict_engine.calculate(symbol, frame))
+        if has_new:
+            out.extend(new_engine.calculate(symbol, frame, use_gate=use_gate))
         return out
 
     def preview(self, symbol: str, frames: dict[str, pd.DataFrame]) -> list[V3Signal]:

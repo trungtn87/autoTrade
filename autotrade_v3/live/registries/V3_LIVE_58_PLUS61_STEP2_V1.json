@@ -1,0 +1,208 @@
+{
+  "registry_version": "V3_LIVE_58_PLUS61_STEP2_V1",
+  "base_registry": "V3_LIVE_49_PLUS61_STEP1_V1",
+  "parent_source": {
+    "strategy": "PLUS61_OPT_V1",
+    "lab_source_commit": "330602e",
+    "rollback_registry": "V3_LIVE_49_PLUS61_STEP1_V1"
+  },
+  "overrides": [],
+  "additions": [
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 61001,
+      "combo_name": "N2_ETH_H2_LB48",
+      "timeframe": "H2",
+      "guard_mode": "M3",
+      "rr_ratio": 2.5,
+      "min_sl_pct": 0.012,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N2",
+        "lookback": 48,
+        "vol_win": 20,
+        "wick_min": 0.5,
+        "rvol_min": 1.6,
+        "min_pierce_atr": 0.05,
+        "min_range_atr": 0.6,
+        "sl_atr_mult": 1.6,
+        "cooldown_bars": 5
+      }
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 61004,
+      "combo_name": "N4_BTC_H1_RSI4",
+      "timeframe": "H1",
+      "guard_mode": "M2",
+      "rr_ratio": 2.6,
+      "min_sl_pct": 0.008,
+      "max_sl_pct": 0.03,
+      "entry": {
+        "family": "N4",
+        "h4_ema_fast": 20,
+        "h4_ema_slow": 50,
+        "osc_os": 15.0,
+        "exh_window": 2,
+        "cooldown_bars": 8
+      }
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 61005,
+      "combo_name": "BTC_N5_H6",
+      "timeframe": "H6",
+      "guard_mode": "M3",
+      "rr_ratio": 2.5,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N5",
+        "mode": "nr_vol",
+        "nr_len": 7,
+        "close_loc_min": 0.65,
+        "body_min": 0.55,
+        "rvol_min": 1.1,
+        "sl_atr_mult": 1.3,
+        "cooldown_bars": 3
+      }
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 61007,
+      "combo_name": "ETH_N6_H2",
+      "timeframe": "H2",
+      "guard_mode": "M0",
+      "rr_ratio": 2.4,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N6",
+        "band_len": 20,
+        "band_mult": 2.0,
+        "regime": "chop",
+        "chop_min": 60.0,
+        "reg_len": 14,
+        "confirm": "reject",
+        "wick_min": 0.4,
+        "sl_atr_mult": 1.3,
+        "cooldown_bars": 3
+      }
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 61008,
+      "combo_name": "ETH_N6_H6",
+      "timeframe": "H6",
+      "guard_mode": "M0",
+      "rr_ratio": 1.8,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N6",
+        "band_len": 20,
+        "band_mult": 2.0,
+        "regime": "er",
+        "er_max": 0.33,
+        "reg_len": 14,
+        "confirm": "two_bar",
+        "wick_min": 0.4,
+        "sl_atr_mult": 1.3,
+        "cooldown_bars": 3
+      }
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 61009,
+      "combo_name": "BTC_N7_H6",
+      "timeframe": "H6",
+      "guard_mode": "M1",
+      "rr_ratio": 2.5,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.022,
+      "entry": {
+        "family": "N7",
+        "cont_mode": "dir_close",
+        "hold_frac": 0.5,
+        "imp_atr_mult": 1.5,
+        "imp_body_min": 0.55,
+        "imp_rvol_min": 1.3,
+        "min_pb_bars": 1,
+        "max_pb_bars": 3,
+        "pb_vol_ratio": 0.9,
+        "sl_atr_mult": 1.4,
+        "cooldown_bars": 3,
+        "tp_basis_max_sl_pct": 0.035
+      }
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 61010,
+      "combo_name": "ETH_N7_H2",
+      "timeframe": "H2",
+      "guard_mode": "M2",
+      "rr_ratio": 2.5,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N7",
+        "cont_mode": "prev_hl",
+        "hold_frac": 0.5,
+        "imp_atr_mult": 1.3,
+        "imp_body_min": 0.55,
+        "imp_rvol_min": 1.5,
+        "min_pb_bars": 1,
+        "max_pb_bars": 2,
+        "pb_vol_ratio": 0.9,
+        "sl_atr_mult": 1.4,
+        "cooldown_bars": 3
+      }
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 61011,
+      "combo_name": "ETH_N7_H4",
+      "timeframe": "H4",
+      "guard_mode": "M2",
+      "rr_ratio": 2.5,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.035,
+      "entry": {
+        "family": "N7",
+        "cont_mode": "dir_close",
+        "hold_frac": 0.5,
+        "imp_atr_mult": 1.5,
+        "imp_body_min": 0.55,
+        "imp_rvol_min": 1.3,
+        "min_pb_bars": 1,
+        "max_pb_bars": 3,
+        "pb_vol_ratio": 0.9,
+        "sl_atr_mult": 1.4,
+        "cooldown_bars": 3
+      }
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 61012,
+      "combo_name": "BTC_N8_H6",
+      "timeframe": "H6",
+      "guard_mode": "M2",
+      "rr_ratio": 3.0,
+      "min_sl_pct": 0.01,
+      "max_sl_pct": 0.02,
+      "entry": {
+        "family": "N8",
+        "chan_len": 20,
+        "atr_fast": 7,
+        "atr_slow": 28,
+        "ratio_min": 0.9,
+        "ratio_max": 1.4,
+        "body_min": 0.5,
+        "rvol_min": 1.0,
+        "sl_atr_mult": 1.1,
+        "cooldown_bars": 4,
+        "tp_basis_max_sl_pct": 0.025
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""UTC higher-timeframe resampler (H4, H8, H12, D1 from closed 15m candles) and close-boundary gate.
+"""UTC higher-timeframe resampler (H1, H2, H4, H6, H8, H12, D1 from closed 15m candles) and close-boundary gate.
 
 Follows the exact lab bucketing rules used by PLUS44 / TV21:
 * Pure UTC epoch bucketing: ``bucket_open_ms = (open_ms // tf_ms) * tf_ms``.
@@ -19,13 +19,22 @@ M15_MS = 15 * 60_000
 OHLCV_COLUMNS = ("open", "high", "low", "close", "volume")
 
 TIMEFRAME_MINUTES: dict[str, int] = {
+    "H1": 60,
+    "H2": 120,
     "H4": 240,
+    "H6": 360,
     "H8": 480,
     "H12": 720,
     "D1": 1440,
 }
 
 _TF_ALIASES: dict[str, str] = {
+    "1H": "H1",
+    "H1": "H1",
+    "2H": "H2",
+    "H2": "H2",
+    "6H": "H6",
+    "H6": "H6",
     "4H": "H4",
     "H4": "H4",
     "240": "H4",
