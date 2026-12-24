@@ -17,7 +17,7 @@ SIDE_POLICY = "BOTH"
 def guard_version_for_registry(registry_version: str | None) -> str:
     """Guard contract version logged with orders for the active live registry (``NAME@x.y.z``)."""
     name = str(registry_version or "").split("@", 1)[0]
-    return GUARD17_V2_VERSION if name.endswith("_GUARD17_V2") else GUARD17_VERSION
+    return GUARD17_V2_VERSION if name.endswith("_GUARD17_V2") or "_PLUS61_" in name else GUARD17_VERSION
 
 
 # Default BingX perpetual price tick sizes (overridden by live exchange contract rules when available)

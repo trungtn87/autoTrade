@@ -14,14 +14,18 @@ must never wait for ETH or vice versa. Time alignment uses each frame's UTC time
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 
 import pandas as pd
 
+from .l2_entry_filters import ENTRY_FILTERS, allows_entry
 from .l2_resampler import TimeframeCloseGate
 from .l2_tv21 import TV21_CONFIG_MAP, TV21ComboConfig, generate_tv21_signals_from_m15
 from .l3_execution import V3Signal
 from .strategy_registry import ComboSpec, StrategyRegistry, default_window_bars_for
+
+log = logging.getLogger("autotrade_v3.l2")
 
 M15_MS = 900_000
 BTC = "BTC-USDT"
@@ -80,6 +84,10 @@ class Lab5Engine:
             (c.symbol, int(c.combo_id)): c.effective_window_bars for c in registry.combos
         }
         self.lab_specs: dict[tuple[str, int], ComboSpec] = {(c.symbol, int(c.combo_id)): c for c in lab_specs}
+        unknown = [c.key for c in registry.combos
+                   if c.entry_filter is not None and (c.entry_filter not in ENTRY_FILTERS or c not in lab_specs)]
+        if unknown:
+            raise ValueError(f"{registry.version}: unsupported entry filter for {unknown}")
         if self.lab_allowed:
             if strategy is None:
                 raise ValueError(f"{registry.version}: missing lab strategy for PRUNE23 combos")
@@ -151,9 +159,14 @@ class Lab5Engine:
                         continue
                     if (s.symbol, int(s.combo_id)) not in group_combos:
                         continue  # defensive: never hand a combo outside the registry to L3
+                    spec = lab_specs.get((s.symbol, int(s.combo_id)))
+                    if spec is not None and spec.entry_filter and not allows_entry(spec.entry_filter, mine):
+                        log.info("V3_L2_ENTRY_FILTERED combo=%s filter=%s side=%s close_ms=%s",
+                                 spec.key, spec.entry_filter, s.side, int(s.signal_close_ms))
+                        continue
                     entry = float(s.entry_price)
                     tp, sl, tp_pct, sl_pct = registry_exit(
-                        lab_specs.get((s.symbol, int(s.combo_id))), side=str(s.side), entry=entry,
+                        spec, side=str(s.side), entry=entry,
                         tp_pct=float(s.tp_pct), sl_pct=float(s.sl_pct))
                     out.append(V3Signal(
                         event_id=f"{s.symbol}|{s.timeframe}|{s.combo_name}|{s.side}|{int(s.signal_close_ms)}",

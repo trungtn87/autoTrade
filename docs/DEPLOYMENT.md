@@ -109,9 +109,17 @@ or rollback.
 
 ## Required cutover checks
 
-### PLUS49_GUARD17_V2 cutover (PLUS61 part 2a, 2026-12-24)
+### PLUS61 step 1 cutover (2026-12-24)
 
-`V3_LIVE_49_PLUS49_GUARD17_V2` is the production default. Same 49 strategies as
+`V3_LIVE_49_PLUS61_STEP1_V1` is the production default: `V3_LIVE_49_PLUS49_GUARD17_V2`
+plus the overrides listed in its JSON. ETH C7 gets the lab TP/SL and the
+`NO_H4_ATR_Q90` entry filter; five ICT combos get the lab stop buffer, stop
+limits and RR. Guard modes do not change. Rollback:
+`V3_STRATEGY_REGISTRY=V3_LIVE_49_PLUS49_GUARD17_V2` and restart.
+
+### PLUS49_GUARD17_V2 cutover (PLUS61 part 2a, 2026-12-24, superseded default)
+
+`V3_LIVE_49_PLUS49_GUARD17_V2` was the production default. Same 49 strategies as
 V1; Guard counts are M0=31, M1=4, M2=5, M3=9 (BTC C2 and ETH C6 M0 to M3, TV17
 M2 to M0) with lab TP/SL for those three. The registry JSON is the single source
 of TP/SL and timeframe for PRUNE23 and TV combos; the only exception is the

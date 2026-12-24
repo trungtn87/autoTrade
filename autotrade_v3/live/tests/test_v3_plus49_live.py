@@ -9,6 +9,7 @@ import pytest
 
 from autotrade_v3.l2_core import hard_tp_sl
 from autotrade_v3.live.l2_plus49_ict import Plus49ICTEngine
+from autotrade_v3.strategy.plus49 import ExitGeometry
 from autotrade_v3.live.l2_strategy import L2Strategy
 from autotrade_v3.live.l3_execution import V3Signal, protection_prices
 from autotrade_v3.live.strategy_registry import (
@@ -42,7 +43,7 @@ def _signal(side: str = "BUY", close_time: int = 1, *, sl: float = 95.0) -> V3Si
 
 
 def test_plus49_registry_composes_unchanged_parent_and_six_m0() -> None:
-    assert DEFAULT_REGISTRY == "V3_LIVE_49_PLUS49_GUARD17_V2"  # PR 2a: V2 default, V1 kept for rollback
+    assert DEFAULT_REGISTRY == "V3_LIVE_49_PLUS61_STEP1_V1"
     parent = load_registry(REGISTRY_PLUS43_GUARD17)
     plus49 = load_registry(REGISTRY_PLUS49_GUARD17)
     assert len(parent.combos) == 43
@@ -83,7 +84,10 @@ def test_l2_uses_direct_latest_closed_m15_and_stable_identity(monkeypatch) -> No
     assert first[0].combo_name == "PLUS49_BTC_HY08_PO3_ADX_REGIME"
     assert first[0].event_id.endswith(f"|{first[0].close_time}")
     assert len(seen["data"]["BTC-USDT"]) == 3400
-    assert seen["kwargs"] == {"only_latest_closed": True, "rolling_window_bars": 3400}
+    assert seen["kwargs"] == {
+        "only_latest_closed": True, "rolling_window_bars": 3400,
+        "exits": {cid: ExitGeometry() for cid in range(49001, 49007)},  # V1 registry = frozen geometry
+    }
     assert engine.calculate("ETH-USDT", {"open": []} if False else pd.DataFrame()) == []
 
 
