@@ -109,6 +109,14 @@ or rollback.
 
 ## Required cutover checks
 
+### PLUS61 breakeven and time-stop, log only (2026-12-24)
+
+`V3_EXIT_PLAN_MODE=shadow` (default) logs when the 14 combos in
+`registries/PLUS61_EXIT_PLANS.json` would move SL to entry +/- 0.12% or close on
+time. It has no exchange client and sends no order. Results are in
+`/engine/status` under `exit_plans` and in `control_logs` step
+`exit_plan_shadow`. `V3_EXIT_PLAN_MODE=off` and restart disables it.
+
 ### PLUS61 step 1 cutover (2026-12-24)
 
 `V3_LIVE_49_PLUS61_STEP1_V1` is the production default: `V3_LIVE_49_PLUS49_GUARD17_V2`

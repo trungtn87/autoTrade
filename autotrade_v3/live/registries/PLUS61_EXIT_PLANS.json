@@ -1,0 +1,105 @@
+{
+  "source": "lab 330602e PLUS61_OPT_V1",
+  "plans": [
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 1,
+      "display_id": "BTC-USDT/C1",
+      "be_trigger_pct": 0.01485,
+      "be_offset_pct": 0.0012,
+      "max_hold_min": 7200
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 103,
+      "display_id": "BTC-USDT/C13",
+      "be_trigger_pct": 0.0189,
+      "be_offset_pct": 0.0012,
+      "max_hold_min": 2880
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 104,
+      "display_id": "BTC-USDT/C14",
+      "be_trigger_pct": 0.0161,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 31010,
+      "display_id": "TV10",
+      "be_trigger_pct": 0.021,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 31012,
+      "display_id": "TV12",
+      "max_hold_min": 10080
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 31021,
+      "display_id": "TV21",
+      "be_trigger_pct": 0.02475,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 31027,
+      "display_id": "TV27",
+      "be_trigger_pct": 0.018975,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 31028,
+      "display_id": "TV28",
+      "be_trigger_pct": 0.01785,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 49006,
+      "display_id": "ETH_ICT07",
+      "be_trigger_r": 1.0,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 1,
+      "display_id": "ETH-USDT/C1",
+      "be_trigger_pct": 0.01485,
+      "be_offset_pct": 0.0012,
+      "max_hold_min": 2880
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 31007,
+      "display_id": "TV07",
+      "be_trigger_pct": 0.0334125,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 31008,
+      "display_id": "TV08",
+      "be_trigger_pct": 0.039375,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 31022,
+      "display_id": "TV22",
+      "be_trigger_pct": 0.02475,
+      "be_offset_pct": 0.0012
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 31030,
+      "display_id": "TV30",
+      "be_trigger_pct": 0.0315,
+      "be_offset_pct": 0.0012
+    }
+  ]
+}
