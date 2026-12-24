@@ -1,8 +1,8 @@
 {
-  "registry_version": "V3_LIVE_63_PLUS63_OPT_V1",
+  "registry_version": "V3_LIVE_62_PLUS62_OPT_V1",
   "base_registry": "V3_LIVE_61_PLUS61_OPT_V1",
   "parent_source": {
-    "strategy": "PLUS63_OPT_V1 without breakeven and time-stop",
+    "strategy": "PLUS63_OPT_V1 without O8_BTC_H6_176, breakeven and time-stop",
     "lab_source": "research/v3_plus63_official, research/v3_plus61_orthogonal_lab",
     "rollback_registry": "V3_LIVE_61_PLUS61_OPT_V1"
   },
@@ -22,23 +22,6 @@
         "peer": "BTC-USDT",
         "imp_th": 1.2,
         "wick_min": 0.3,
-        "sl_atr_mult": 1.5,
-        "cooldown_bars": 4
-      }
-    },
-    {
-      "symbol": "BTC-USDT",
-      "combo_id": 63002,
-      "combo_name": "O8_BTC_H6_176",
-      "timeframe": "H6",
-      "guard_mode": "M0",
-      "rr_ratio": 2.0,
-      "min_sl_pct": 0.008,
-      "max_sl_pct": 0.035,
-      "entry": {
-        "family": "O8",
-        "lookback": 20,
-        "margin": 3.0,
         "sl_atr_mult": 1.5,
         "cooldown_bars": 4
       }
