@@ -257,7 +257,7 @@ def _sig_for(reg, symbol: str, combo: int, side: str = "BUY", close_ms: int | No
 # 1 & 2. Registry invariants, canonical keys, L2 spec hash preservation
 # ------------------------------------------------------------------
 def test_registry_43_17_26_invariants_and_l2_signal_spec_unchanged() -> None:
-    assert DEFAULT_REGISTRY == REGISTRY_PLUS49_GUARD17
+    assert DEFAULT_REGISTRY == "V3_LIVE_49_PLUS49_GUARD17_V2"  # PR 2a: V2 default, V1 kept for rollback
     reg_g17 = load_registry(REGISTRY_PLUS43_GUARD17)
     reg_old = load_registry(REGISTRY_PLUS43_V2_1)
     assert len(reg_g17.combos) == 43

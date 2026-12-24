@@ -14,24 +14,38 @@ must never wait for ETH or vice versa. Time alignment uses each frame's UTC time
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pandas as pd
 
 from .l2_resampler import TimeframeCloseGate
-from .l2_tv21 import TV21_CONFIG_MAP, TV21_CONFIG_MAP_V2_1, TV21ComboConfig, generate_tv21_signals_from_m15
+from .l2_tv21 import TV21_CONFIG_MAP, TV21ComboConfig, generate_tv21_signals_from_m15
 from .l3_execution import V3Signal
-from .strategy_registry import (
-    REGISTRY_PLUS43_GUARD17,
-    REGISTRY_PLUS43_V2_1,
-    REGISTRY_PLUS49_GUARD17,
-    StrategyRegistry,
-    default_window_bars_for,
-)
+from .strategy_registry import ComboSpec, StrategyRegistry, default_window_bars_for
 
 M15_MS = 900_000
 BTC = "BTC-USDT"
 ETH = "ETH-USDT"
 # ETH history needed by the 4H EMA150 / H1 features of the lab strategy (same as V3_LAB_4_TOP23).
 LAB5_WINDOW_BARS = 12_000
+# ETH C14 sizes its SL per signal (1 x ATR14 H1, clamped 0.6%..1.2%), in the lab too. Its registry
+# ``sl_pct`` is only the nominal value and must not replace the per-signal SL. TP is the registry's.
+DYNAMIC_SL_KEYS: frozenset[tuple[str, int]] = frozenset({(ETH, 104)})
+
+
+def registry_exit(spec: ComboSpec | None, *, side: str, entry: float, tp_pct: float, sl_pct: float,
+                  ) -> tuple[float, float, float, float]:
+    """(tp, sl, tp_pct, sl_pct) with the registry as the single source of the exit levels.
+
+    ``tp_pct``/``sl_pct`` are the strategy code's own values, kept only without a spec
+    or for a combo whose SL is computed per signal.
+    """
+    if spec is not None:
+        tp_pct = float(spec.tp_pct)
+        if (spec.symbol, int(spec.combo_id)) not in DYNAMIC_SL_KEYS:
+            sl_pct = float(spec.sl_pct)
+    d = 1.0 if side == "BUY" else -1.0
+    return entry * (1.0 + d * tp_pct), entry * (1.0 - d * sl_pct), tp_pct, sl_pct
 
 
 def to_lab_frame(candles: pd.DataFrame) -> pd.DataFrame:
@@ -65,6 +79,7 @@ class Lab5Engine:
         self.combo_windows: dict[tuple[str, int], int] = {
             (c.symbol, int(c.combo_id)): c.effective_window_bars for c in registry.combos
         }
+        self.lab_specs: dict[tuple[str, int], ComboSpec] = {(c.symbol, int(c.combo_id)): c for c in lab_specs}
         if self.lab_allowed:
             if strategy is None:
                 raise ValueError(f"{registry.version}: missing lab strategy for PRUNE23 combos")
@@ -74,13 +89,13 @@ class Lab5Engine:
 
         self.tv21_configs: dict[tuple[str, int], TV21ComboConfig] = {}
         for spec in tv21_specs:
-            use_v21_tv = registry.version.startswith(
-                (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS49_GUARD17)
-            )
-            cfg = (TV21_CONFIG_MAP_V2_1 if use_v21_tv else TV21_CONFIG_MAP).get(spec.token)
+            cfg = TV21_CONFIG_MAP.get(spec.token)
             if cfg is None or cfg.symbol != spec.symbol or cfg.combo_id != int(spec.combo_id):
                 raise ValueError(f"{registry.version}: unknown TV21 combo {spec.symbol}/{spec.combo_id}")
-            self.tv21_configs[(cfg.symbol, cfg.combo_id)] = cfg
+            # Timeframe and TP/SL come from the registry, never from a map picked by registry name.
+            self.tv21_configs[(cfg.symbol, cfg.combo_id)] = replace(
+                cfg, timeframe=spec.native_timeframe, tp_pct=float(spec.tp_pct), sl_pct=float(spec.sl_pct)
+            )
         self.tv21_gate: TimeframeCloseGate = TimeframeCloseGate()
         self.ict_engine = None
         if ict_specs:
@@ -115,6 +130,7 @@ class Lab5Engine:
         if lab_symbol_combos:
             combo_windows = getattr(self, "combo_windows", None) or {}
             default_w = default_window_bars_for(symbol)
+            lab_specs = getattr(self, "lab_specs", None) or {}
             groups: dict[int, set[tuple[str, int]]] = {}
             for key in lab_symbol_combos:
                 w = int(combo_windows.get(key, default_w))
@@ -135,11 +151,15 @@ class Lab5Engine:
                         continue
                     if (s.symbol, int(s.combo_id)) not in group_combos:
                         continue  # defensive: never hand a combo outside the registry to L3
+                    entry = float(s.entry_price)
+                    tp, sl, tp_pct, sl_pct = registry_exit(
+                        lab_specs.get((s.symbol, int(s.combo_id))), side=str(s.side), entry=entry,
+                        tp_pct=float(s.tp_pct), sl_pct=float(s.sl_pct))
                     out.append(V3Signal(
                         event_id=f"{s.symbol}|{s.timeframe}|{s.combo_name}|{s.side}|{int(s.signal_close_ms)}",
                         symbol=s.symbol, combo=int(s.combo_id), combo_name=str(s.combo_name), side=s.side,
-                        timeframe=str(s.timeframe), close_time=int(s.signal_close_ms), entry=float(s.entry_price),
-                        tp=float(s.tp_price), sl=float(s.sl_price), tp_pct=float(s.tp_pct), sl_pct=float(s.sl_pct),
+                        timeframe=str(s.timeframe), close_time=int(s.signal_close_ms), entry=entry,
+                        tp=tp, sl=sl, tp_pct=tp_pct, sl_pct=sl_pct,
                         registry_version=self.registry_version, spec_hash=self.spec_hash,
                         signal_variant=None,
                     ))

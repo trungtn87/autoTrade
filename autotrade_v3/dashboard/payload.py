@@ -10,8 +10,8 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Any
 
-from autotrade_v3.execution_guard import GUARD17_MODES
 from autotrade_v3.live.config import V3Settings
+from autotrade_v3.live.strategy_registry import load_registry
 
 PUBLIC_TRADE_FIELDS = ("symbol", "combo", "side", "entry_ms", "exit_ms", "close_type", "net_pnl", "roi_pct")
 PUBLIC_OPEN_FIELDS = ("symbol", "combo", "side", "entry_ms", "avg_price", "qty", "sl", "tp")
@@ -222,11 +222,11 @@ def build_payload(*, orders: list[dict], results: list[dict], finances: dict[int
     guard_mode_cfg = (
         configured_mode if configured_mode in {"live", "shadow", "off"} else "live"
     ) if guard_enabled else "off"
-    strategy_mode_counts = {
-        "M3": sum(1 for m in GUARD17_MODES.values() if m == "M3"),
-        "M2": sum(1 for m in GUARD17_MODES.values() if m == "M2"),
-        "M1": sum(1 for m in GUARD17_MODES.values() if m == "M1"),
-    }
+    try:
+        modes = [c.guard_mode for c in load_registry(settings.strategy_registry).combos]
+        strategy_mode_counts = {m: modes.count(m) for m in ("M3", "M2", "M1")}
+    except Exception:  # an invalid registry must not take the dashboard down
+        strategy_mode_counts = None
 
     return {
         "schema": "autotrade-v3-live-terminal-1",
