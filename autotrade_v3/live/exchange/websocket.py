@@ -65,6 +65,11 @@ class BingXKlineStream:
             "pending":{k:v.get("open_time") for k,v in self._pending.items()},
         }
 
+    def forming_candle(self,symbol:str)->dict|None:
+        """Copy of the current, not yet closed 15m candle."""
+        candle=self._pending.get(symbol)
+        return dict(candle) if candle else None
+
     def _emit(self,key:str,severity:str,message:str,**kwargs)->None:
         if not self.on_event:
             return

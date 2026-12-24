@@ -78,6 +78,9 @@ class V3Settings:
     sl_resize_mode: str = field(default_factory=lambda: os.getenv("V3_SL_RESIZE_MODE", "off").strip().lower())
     sl_resize_poll_sec: int = field(default_factory=lambda: max(20, int(os.getenv("V3_SL_RESIZE_POLL_SEC", "30"))))
 
+    # PLUS61 breakeven / time-stop. shadow = log only (default). There is no live mode yet: any other value is off.
+    exit_plan_mode: str = field(default_factory=lambda: os.getenv("V3_EXIT_PLAN_MODE", "shadow").strip().lower())
+
     # L2 strategy registry: PLUS61 step 1 by default; V3_LIVE_49_PLUS49_GUARD17_V2 is the one-variable rollback.
     strategy_registry: str = field(default_factory=lambda: os.getenv("V3_STRATEGY_REGISTRY", "V3_LIVE_49_PLUS61_STEP1_V1").strip().upper())
 
