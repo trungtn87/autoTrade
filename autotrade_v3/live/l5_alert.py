@@ -25,6 +25,7 @@ from typing import Any, Callable
 
 import requests
 
+from .combo_labels import combo_label
 from .sanitize import clean_text
 
 log = logging.getLogger("autotrade_v3.l5")
@@ -120,7 +121,7 @@ def _confirmed_stop_price(row: dict, kind: str) -> str:
 def signal_message(sig: dict) -> str:
     """Signal-only mode. A real trading run never emits this provisional note."""
     return "\n".join([
-        f"📡 **{_symbol_label(sig['symbol'])} {sig['side']} · {sig['combo']} | TÍN HIỆU**",
+        f"📡 **{_symbol_label(sig['symbol'])} {sig['side']} · {combo_label(sig['combo'])} | TÍN HIỆU**",
         f"Entry {_fmt_price(sig.get('entry'))} · TP {_fmt_price(sig.get('tp'))} · SL {_fmt_price(sig.get('sl'))}",
         f"🕒 {vn_clock(sig.get('close_time_ms')) if sig.get('close_time_ms') else '?'}",
     ])
@@ -129,7 +130,7 @@ def signal_message(sig: dict) -> str:
 def success_message(r: dict) -> str:
     """One compact message from actual BingX fill and confirmed stop orders."""
     return "\n".join([
-        f"✅ **{_symbol_label(r['symbol'])} {r['side']} · {r['combo']} | ĐẶT LỆNH THÀNH CÔNG**",
+        f"✅ **{_symbol_label(r['symbol'])} {r['side']} · {combo_label(r['combo'])} | ĐẶT LỆNH THÀNH CÔNG**",
         f"Entry **{_fmt_price(r.get('avg_price'))}** · TP **{_confirmed_stop_price(r, 'tp')}** · SL **{_confirmed_stop_price(r, 'sl')}**",
         f"Khối lượng: **{_fmt(r.get('executed_qty'))}**",
         "✅ Entry đã khớp — TP/SL đã xác nhận",
@@ -151,7 +152,7 @@ def closed_message(r: dict) -> str:
     else:
         cleanup = "🧹 Không còn lệnh dư"
     lines = [
-        f"🏁 **{_symbol_label(r['symbol'])} {r['side']} · {r['combo']} | ĐÃ ĐÓNG**",
+        f"🏁 **{_symbol_label(r['symbol'])} {r['side']} · {combo_label(r['combo'])} | ĐÃ ĐÓNG**",
         f"Entry **{_fmt_price(r.get('avg_price'))}** · KL **{_fmt(r.get('entry_qty'))}**",
     ]
     for fill in r.get("filled") or []:
@@ -208,7 +209,7 @@ def _qty(value: Any, symbol: Any) -> str:
 
 
 def _title(row: dict, status: str) -> str:
-    return clean_text(f"{_symbol_label(row.get('symbol'))}/USDT · {row.get('combo', '?')} · "
+    return clean_text(f"{_symbol_label(row.get('symbol'))}/USDT · {combo_label(row.get('combo', '?'))} · "
                       f"{row.get('side', '?')} | {status}", 250)
 
 
@@ -380,7 +381,7 @@ class L5Alert:
     def guard_event(self, kind: str, row: dict) -> None:
         """Concise, deduplicated Execution Guard lifecycle alert (no extra funding/fee/slippage lines)."""
         symbol = str(row.get("symbol") or "")
-        combo = str(row.get("combo") or row.get("combo_name") or "?")
+        combo = combo_label(row.get("combo") or row.get("combo_name") or "?")
         side = str(row.get("side") or "?")
         mode = str(row.get("guard_mode") or "M0")
         reason = str(row.get("reason") or "")
