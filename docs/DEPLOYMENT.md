@@ -109,9 +109,21 @@ or rollback.
 
 ## Required cutover checks
 
-### PLUS49_GUARD17 cutover (2026-11-30)
+### PLUS49_GUARD17_V2 cutover (PLUS61 part 2a, 2026-12-24)
 
-`V3_LIVE_49_PLUS49_GUARD17_V1` is the production default. It composes the
+`V3_LIVE_49_PLUS49_GUARD17_V2` is the production default. Same 49 strategies as
+V1; Guard counts are M0=31, M1=4, M2=5, M3=9 (BTC C2 and ETH C6 M0 to M3, TV17
+M2 to M0) with lab TP/SL for those three. The registry JSON is the single source
+of TP/SL and timeframe for PRUNE23 and TV combos; the only exception is the
+per-signal ATR SL of ETH C14. TV17 no longer has the D6 entry veto.
+
+`V3_STRATEGY_REGISTRY=V3_LIVE_49_PLUS49_GUARD17_V1` rolls back guard modes and
+TP/SL of those three combos only. It keeps the TP/SL of PR #210 and does not
+restore the TV17 veto; reverting the merge commit does both.
+
+### PLUS49_GUARD17 cutover (2026-11-30, superseded default)
+
+`V3_LIVE_49_PLUS49_GUARD17_V1` was the production default. It composes the
 unchanged 43-strategy `V3_LIVE_44_PLUS43_GUARD17_V1` registry with six frozen
 direct-M15 ICT strategies (`49001..49006`). The resulting registry must report
 49 strategies (BTC 21 / ETH 28) and Guard counts M0=32, M1=4, M2=6, M3=7.

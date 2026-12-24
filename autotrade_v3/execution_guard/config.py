@@ -13,6 +13,13 @@ GUARD17_V2_VERSION = "PLUS43_GUARD17_V2"
 LIVE_REGISTRY_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
 SIDE_POLICY = "BOTH"
 
+
+def guard_version_for_registry(registry_version: str | None) -> str:
+    """Guard contract version logged with orders for the active live registry (``NAME@x.y.z``)."""
+    name = str(registry_version or "").split("@", 1)[0]
+    return GUARD17_V2_VERSION if name.endswith("_GUARD17_V2") else GUARD17_VERSION
+
+
 # Default BingX perpetual price tick sizes (overridden by live exchange contract rules when available)
 DEFAULT_SYMBOL_PRICE_TICK: dict[str, float] = {
     "BTC-USDT": 0.1,
@@ -86,7 +93,7 @@ GUARD17_MODES: dict[str, GuardMode] = {
 
 GUARD17_V2_MODES: dict[str, GuardMode] = {
     # PLUS61 PR 2a: BTC C2 M0->M3, ETH C6 M0->M3, TV17 M2->M0 (lab 330602e). TV07 is held for PR 2b.
-    # M3 — PULLBACK_LIMIT (7)
+    # M3 — PULLBACK_LIMIT (9)
     "BTC-USDT/2": "M3",       # BTC/C2 (1h) PLUS61 2a
     "ETH-USDT/6": "M3",       # ETH/C6 (1h) PLUS61 2a
     "BTC-USDT/101": "M3",     # BTC/C11 (1h)
@@ -96,7 +103,7 @@ GUARD17_V2_MODES: dict[str, GuardMode] = {
     "BTC-USDT/31004": "M3",   # TV04 (H4)
     "BTC-USDT/31010": "M3",   # TV10 (H8)
     "ETH-USDT/31030": "M3",   # TV30 (D1 -> explicit H8 fallback)
-    # M2 — COOLDOWN_15M (6)
+    # M2 — COOLDOWN_15M (5)
     "ETH-USDT/102": "M2",     # ETH/C12 (1h)
     "ETH-USDT/103": "M2",     # ETH/C13 (1h)
     "ETH-USDT/31016": "M2",   # TV16 (H8)

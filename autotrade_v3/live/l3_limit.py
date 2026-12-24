@@ -74,7 +74,8 @@ class L3LimitLifecycle:
 
     def __init__(self, *, settings, executor: L3Executor | None, client, store,
                  reader: L4Reader, control: ControlLog, alert, registry_hash: str,
-                 clock_ms, poll_sleep_sec: float = 5.0):
+                 clock_ms, poll_sleep_sec: float = 5.0,
+                 guard_version: str = GUARD17_VERSION):
         self.settings = settings
         self.executor = executor
         self.client = client
@@ -83,6 +84,7 @@ class L3LimitLifecycle:
         self.control = control
         self.alert = alert
         self.registry_hash = registry_hash
+        self.guard_version = guard_version
         self.clock_ms = clock_ms
         self.poll_sleep_sec = max(0.01, float(poll_sleep_sec))
         self._lock = threading.RLock()
@@ -248,7 +250,7 @@ class L3LimitLifecycle:
             return None
         if self._has_active_strategy_order(skey, exclude_signal_id=sig.event_id):
             self._store_upsert({
-                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
+                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": self.guard_version,
                 "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
                 "combo_name": sig.combo_name, "timeframe": sig.timeframe, "side": sig.side.upper(),
                 "guard_mode": "M3", "execution_mode": "live", "signal_time": ms_to_dt(sig.close_time),
@@ -273,7 +275,7 @@ class L3LimitLifecycle:
         tp, sl = hard_tp_sl(float(init.limit_price), 1 if sig.side.upper() == "BUY" else -1, cfg)
         tp, sl = float(self.client.fmt_price(tp)), float(self.client.fmt_price(sl))
         row = {
-            "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
+            "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": self.guard_version,
             "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
             "combo_name": sig.combo_name, "timeframe": sig.timeframe, "side": sig.side.upper(),
             "guard_mode": "M3", "execution_mode": "live", "signal_time": ms_to_dt(sig.close_time),

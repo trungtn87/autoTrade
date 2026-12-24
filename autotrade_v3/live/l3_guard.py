@@ -19,7 +19,6 @@ import pandas as pd
 
 from autotrade_v3.execution_guard import (
     FROZEN_GUARD_PARAMS,
-    GUARD17_VERSION,
     GuardMode,
     canonical_strategy_key,
     check_m3_inv_a_bar,
@@ -29,6 +28,7 @@ from autotrade_v3.execution_guard import (
     evaluate_initial_guard,
     evaluate_m2_confirmation,
     get_guard_mode,
+    guard_version_for_registry,
     parse_strategy_overrides,
 )
 from autotrade_v3.execution_guard.entry_veto import (
@@ -102,12 +102,14 @@ class ExecutionGuardLive:
         self._veto_counts: dict[str, int] = {
             "blocked_d6": 0, "blocked_no_sun": 0, "would_block": 0, "peer_unavailable": 0,
         }
+        self.guard_version: str = guard_version_for_registry(getattr(registry, "version", None))
         self.registry_hash: str = self._compute_reg_hash()
         self._lock = threading.RLock()
         self._latest_candles: dict[str, pd.DataFrame] = {}
         self.limit_lifecycle = L3LimitLifecycle(
             settings=settings, executor=executor, client=client, store=store, reader=reader,
             control=control, alert=alert, registry_hash=self.registry_hash,
+            guard_version=self.guard_version,
             clock_ms=self.clock_ms, poll_sleep_sec=poll_sleep_sec,
         )
 
@@ -323,7 +325,7 @@ class ExecutionGuardLive:
             self._store_upsert({
                 "signal_id": sig.event_id,
                 "strategy_key": skey,
-                "strategy_version": GUARD17_VERSION,
+                "strategy_version": self.guard_version,
                 "registry_hash": self.registry_hash,
                 "symbol": sig.symbol,
                 "combo_id": int(sig.combo),
@@ -353,7 +355,7 @@ class ExecutionGuardLive:
         # LIVE mode enforcement
         if init.action == "MARKET_NOW":
             self._store_upsert({
-                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
+                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": self.guard_version,
                 "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
                 "combo_name": sig.combo_name, "timeframe": sig.timeframe, "side": sig.side.upper(),
                 "guard_mode": eff_mode, "execution_mode": "live", "signal_time": ms_to_dt(sig.close_time),
@@ -366,7 +368,7 @@ class ExecutionGuardLive:
 
         if init.action == "CANCELLED":
             self._store_upsert({
-                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
+                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": self.guard_version,
                 "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
                 "combo_name": sig.combo_name, "timeframe": sig.timeframe, "side": sig.side.upper(),
                 "guard_mode": eff_mode, "execution_mode": "live", "signal_time": ms_to_dt(sig.close_time),
@@ -382,7 +384,7 @@ class ExecutionGuardLive:
 
         if init.action == "WAIT_CONFIRM":
             self._store_upsert({
-                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": GUARD17_VERSION,
+                "signal_id": sig.event_id, "strategy_key": skey, "strategy_version": self.guard_version,
                 "registry_hash": self.registry_hash, "symbol": sig.symbol, "combo_id": int(sig.combo),
                 "combo_name": sig.combo_name, "timeframe": sig.timeframe, "side": sig.side.upper(),
                 "guard_mode": "M2", "execution_mode": "live", "signal_time": ms_to_dt(sig.close_time),
@@ -576,7 +578,7 @@ class ExecutionGuardLive:
         with self._lock:
             veto_counts = dict(self._veto_counts)
         return {
-            "version": GUARD17_VERSION,
+            "version": self.guard_version,
             "enabled": self.enabled,
             "execution_mode": self.execution_mode,
             "registry_hash": self.registry_hash,
