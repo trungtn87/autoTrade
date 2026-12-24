@@ -28,3 +28,7 @@ runs/golden/**/snapshots.csv
 
 
 
+
+# V3 PLUS61 research lab local caches
+research/v3_plus49_opt_and_new_lab/cache/
+research/v3_plus49_opt_and_new_lab/FINAL_TRADE_LEDGER.parquet

@@ -1,0 +1,60 @@
+{
+  "status": "LOCAL_OFFICIAL_BENCHMARK",
+  "version": "PLUS61_OPT_V1",
+  "portfolio": "P3_PLUS61_OPT_V1",
+  "supersedes": "PLUS49_GUARD17_V1",
+  "owner_decision_date": "2026-12-24",
+  "registry_sha256": "bd0824b8a4a8b30bb05d5d52a70dcc8fb0026a3a00d7241de9c83593431a9580",
+  "accounting_all_pass": true,
+  "origin_config_name": "P3_AFTER_TV04BASE",
+  "output_files": {
+    "BACKTEST_REFERENCE.json": {
+      "sha256": "5c4eee42e799d5cfa2361486bcf449c7dd9c8237e8c5dfd2b3e35b486eabe851",
+      "rows": null
+    },
+    "COMPARISON_LEDGERS.parquet": {
+      "sha256": "e65b34840d9eabb83239044e8acd268536d70534a441594f53441b98dff1aac0",
+      "rows": 48177
+    },
+    "COMPARISON_PORTFOLIOS.csv": {
+      "sha256": "30caf540324d875f063c641c6ceb74d2c14b0a5d560f805ab910747386fa1620",
+      "rows": 12
+    },
+    "CUMULATIVE_PNL.csv": {
+      "sha256": "7ad02b433b5fd681991d4ef49d57d0944f3f9219e40f860a44fb9ea6ace5dd19",
+      "rows": 18812
+    },
+    "FROZEN_CONFIG.json": {
+      "sha256": "aea9ece19348214019ec3ff971f7b1a5d52bba788a25f35332ba7b4c4da2bafb",
+      "rows": null
+    },
+    "historical_PLUS49_REFERENCE.json": {
+      "sha256": "9565144a6eecb4efe9b7ee01a7998a8c48abd87e1ddc269426312d18be6bc8b7",
+      "rows": null
+    },
+    "MONTHLY_SUMMARY.csv": {
+      "sha256": "8e2a27e79be3d723f84b144985ce2e066c27d58fc0957f6098225d7c6d38bbf9",
+      "rows": 324
+    },
+    "PER_STRATEGY.csv": {
+      "sha256": "9cc32f3aa6bf6ad42c00ecb1caa059d011495f9c6bf2d8e048053df8eed1e69e",
+      "rows": 183
+    },
+    "PORTFOLIO_SUMMARY.csv": {
+      "sha256": "ffef6f2e61b88ccd8bb3fdec907fa68b7488ca895ea1004f972d79b14bc25d78",
+      "rows": 3
+    },
+    "REGISTRY_61.csv": {
+      "sha256": "bd0824b8a4a8b30bb05d5d52a70dcc8fb0026a3a00d7241de9c83593431a9580",
+      "rows": 61
+    },
+    "TRADE_LEDGER_PLUS61.parquet": {
+      "sha256": "ffd92f9b4d2d15d602c978b1e80396fffd459949cc3d59894ca98b0a4ad6c53b",
+      "rows": 25938
+    },
+    "YEARLY_STRATEGY.csv": {
+      "sha256": "0815f1ef97236640c839b4802f13b10f9082faf7e561f6b1f664371dfb06c368",
+      "rows": 690
+    }
+  }
+}

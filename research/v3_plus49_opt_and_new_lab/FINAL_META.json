@@ -1,0 +1,49 @@
+{
+  "kept_new_strategies": [
+    "ETH_N7_H4",
+    "N2_ETH_H2_LB48",
+    "ETH_N5_H6",
+    "BTC_N8_H6",
+    "ETH_N6_H6",
+    "BTC_N7_H6",
+    "BTC_N5_H6",
+    "ETH_N7_H2",
+    "N3_ETH_H2_BBKC12",
+    "ETH_N6_H2",
+    "N4_BTC_H1_RSI4",
+    "N3_BTC_H2_BBKC12"
+  ],
+  "kept_new_keys": [
+    "ETH-USDT/N7_H4_M2",
+    "ETH-USDT/N2_ETH_H2_LB48",
+    "ETH-USDT/N5_H6_M2",
+    "BTC-USDT/N8_H6_M2",
+    "ETH-USDT/N6_H6_M0",
+    "BTC-USDT/N7_H6_M1",
+    "BTC-USDT/N5_H6_M3",
+    "ETH-USDT/N7_H2_M2",
+    "ETH-USDT/N3_ETH_H2_BBKC12",
+    "ETH-USDT/N6_H2_M0",
+    "BTC-USDT/N4_BTC_H1_RSI4",
+    "BTC-USDT/N3_BTC_H2_BBKC12"
+  ],
+  "dropped_new_dedup": {},
+  "causality_results": {
+    "NO_H4_ATR_Q90": "PASS",
+    "ETH_N7_H4": "PASS",
+    "N2_ETH_H2_LB48": "PASS",
+    "ETH_N5_H6": "PASS",
+    "BTC_N8_H6": "PASS",
+    "ETH_N6_H6": "PASS",
+    "BTC_N7_H6": "PASS",
+    "BTC_N5_H6": "PASS",
+    "ETH_N7_H2": "PASS",
+    "N3_ETH_H2_BBKC12": "PASS",
+    "ETH_N6_H2": "PASS",
+    "N4_BTC_H1_RSI4": "PASS",
+    "N3_BTC_H2_BBKC12": "PASS"
+  },
+  "agg_corr_p2_vs_p0_full_stress": 0.37433113705872006,
+  "agg_corr_p2_vs_p1_full_stress": 0.39888336702081784,
+  "agg_corr_p2_vs_p1_hold_stress": 0.526854423437444
+}

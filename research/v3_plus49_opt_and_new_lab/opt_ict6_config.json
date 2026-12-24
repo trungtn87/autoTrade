@@ -1,0 +1,320 @@
+{
+  "BTC_HY08": {
+    "strategy_key": "BTC-USDT/49001",
+    "symbol": "BTC-USDT",
+    "combo_id": 49001,
+    "rr_ratio": 2.0,
+    "sl_buffer_atr": 0.35,
+    "min_sl_pct": 0.006,
+    "max_sl_pct": null,
+    "be_trigger_r": null,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "sl_buffer_atr 0.25->0.35 reduces swing-wick stop-hunts; min_sl_pct=0.006 protects 37 tight-SL trades from slippage. Chosen over rr=2.25 narrow peak because ±15% TP/SL worst neighbor is higher (+65.1 vs +62.1 STRESS) and flat.",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 53.65,
+      "opt_min_neighbor_dv_net": 65.09,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 51.91,
+          "val_net": 30.35,
+          "dv_net": 82.26,
+          "dv_m2m_dd": 25.43
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 49.48,
+          "val_net": 20.28,
+          "dv_net": 69.76,
+          "dv_m2m_dd": 20.58
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 31.42,
+          "val_net": 40.39,
+          "dv_net": 71.8,
+          "dv_m2m_dd": 31.15
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 52.14,
+          "val_net": 20.87,
+          "dv_net": 73.01,
+          "dv_m2m_dd": 26.34
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 39.16,
+          "val_net": 25.93,
+          "dv_net": 65.09,
+          "dv_m2m_dd": 31.72
+        }
+      }
+    }
+  },
+  "ETH_HY08": {
+    "strategy_key": "ETH-USDT/49002",
+    "symbol": "ETH-USDT",
+    "combo_id": 49002,
+    "rr_ratio": 2.0,
+    "sl_buffer_atr": 0.25,
+    "min_sl_pct": null,
+    "max_sl_pct": 0.04,
+    "be_trigger_r": null,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 4 extreme 4.6%-7.1% SLs, 100% trade retention). Cuts M2M DD -15.9%, lifts DEV & VAL STRESS and doubles worst ±15% neighbor (+15.9 -> +36.1).",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 15.86,
+      "opt_min_neighbor_dv_net": 36.11,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 21.53,
+          "val_net": 36.33,
+          "dv_net": 57.86,
+          "dv_m2m_dd": 26.71
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 9.45,
+          "val_net": 26.87,
+          "dv_net": 36.32,
+          "dv_m2m_dd": 30.56
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 2.63,
+          "val_net": 33.47,
+          "dv_net": 36.11,
+          "dv_m2m_dd": 31.68
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 23.05,
+          "val_net": 26.54,
+          "dv_net": 49.59,
+          "dv_m2m_dd": 24.89
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 14.63,
+          "val_net": 32.98,
+          "dv_net": 47.61,
+          "dv_m2m_dd": 31.76
+        }
+      }
+    }
+  },
+  "ETH_A2": {
+    "strategy_key": "ETH-USDT/49003",
+    "symbol": "ETH-USDT",
+    "combo_id": 49003,
+    "rr_ratio": 2.75,
+    "sl_buffer_atr": 0.25,
+    "min_sl_pct": null,
+    "max_sl_pct": 0.04,
+    "be_trigger_r": null,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "BB/KC Squeeze breakouts capture wider expansion moves: interior plateau optimum rr_ratio=2.75 (chosen over grid edge 3.00) + unified ETH max_sl_pct=0.040. 100% retention; every ±15% neighbor (+73.2 to +119.2) beats baseline center (+69.7).",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 55.05,
+      "opt_min_neighbor_dv_net": 73.16,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 67.05,
+          "val_net": 21.33,
+          "dv_net": 88.38,
+          "dv_m2m_dd": 16.93
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 47.85,
+          "val_net": 26.08,
+          "dv_net": 73.93,
+          "dv_m2m_dd": 16.93
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 90.8,
+          "val_net": 28.37,
+          "dv_net": 119.17,
+          "dv_m2m_dd": 16.93
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 71.31,
+          "val_net": 9.46,
+          "dv_net": 80.77,
+          "dv_m2m_dd": 15.67
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 55.17,
+          "val_net": 17.99,
+          "dv_net": 73.16,
+          "dv_m2m_dd": 18.71
+        }
+      }
+    }
+  },
+  "ETH_A3": {
+    "strategy_key": "ETH-USDT/49004",
+    "symbol": "ETH-USDT",
+    "combo_id": 49004,
+    "rr_ratio": 2.0,
+    "sl_buffer_atr": 0.25,
+    "min_sl_pct": null,
+    "max_sl_pct": 0.04,
+    "be_trigger_r": null,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 3 extreme SLs in DEV, VAL unchanged at 100% of baseline). 100% retention; lowers M2M DD and lifts minS.",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 38.43,
+      "opt_min_neighbor_dv_net": 39.73,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 31.79,
+          "val_net": 22.63,
+          "dv_net": 54.42,
+          "dv_m2m_dd": 19.54
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 23.4,
+          "val_net": 16.33,
+          "dv_net": 39.73,
+          "dv_m2m_dd": 19.54
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 15.77,
+          "val_net": 28.93,
+          "dv_net": 44.69,
+          "dv_m2m_dd": 19.54
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 36.54,
+          "val_net": 12.11,
+          "dv_net": 48.65,
+          "dv_m2m_dd": 16.97
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 20.98,
+          "val_net": 23.0,
+          "dv_net": 43.98,
+          "dv_m2m_dd": 22.43
+        }
+      }
+    }
+  },
+  "ETH_V3": {
+    "strategy_key": "ETH-USDT/49005",
+    "symbol": "ETH-USDT",
+    "combo_id": 49005,
+    "rr_ratio": 2.0,
+    "sl_buffer_atr": 0.25,
+    "min_sl_pct": null,
+    "max_sl_pct": 0.04,
+    "be_trigger_r": null,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 3 extreme SLs in DEV, VAL unchanged at 100% of baseline). BE rejected because be_r=1.0 cut VAL net to 72%.",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 23.02,
+      "opt_min_neighbor_dv_net": 26.44,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 21.71,
+          "val_net": 13.66,
+          "dv_net": 35.37,
+          "dv_m2m_dd": 18.99
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 17.4,
+          "val_net": 9.61,
+          "dv_net": 27.01,
+          "dv_m2m_dd": 18.99
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 15.7,
+          "val_net": 10.73,
+          "dv_net": 26.44,
+          "dv_m2m_dd": 18.99
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 19.92,
+          "val_net": 15.34,
+          "dv_net": 35.26,
+          "dv_m2m_dd": 17.12
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 21.8,
+          "val_net": 14.79,
+          "dv_net": 36.59,
+          "dv_m2m_dd": 15.24
+        }
+      }
+    }
+  },
+  "ETH_ICT07": {
+    "strategy_key": "ETH-USDT/49006",
+    "symbol": "ETH-USDT",
+    "combo_id": 49006,
+    "rr_ratio": 2.0,
+    "sl_buffer_atr": 0.25,
+    "min_sl_pct": null,
+    "max_sl_pct": 0.04,
+    "be_trigger_r": 1.0,
+    "be_offset_pct": 0.0012,
+    "max_bars_held": null,
+    "guard_mode": "M0",
+    "filter_name": "NONE",
+    "changed": true,
+    "gate_status": "PASS",
+    "reason": "Conservative BE at 1.0R (offset +0.0012, active from next M1 bar) + unified ETH max_sl_pct=0.040. 100% retention; lifts BOTH DEV & VAL STRESS, cuts M2M DD -41.7% (19.16 -> 11.17), raises Net/M2M_DD 1.16 -> 2.61 and minS +7.7 -> +20.1.",
+    "sensitivity_stress_dv": {
+      "base_min_neighbor_dv_net": 7.68,
+      "opt_min_neighbor_dv_net": 20.09,
+      "opt_points": {
+        "tp1.00_sl1.00": {
+          "dev_net": 17.52,
+          "val_net": 11.59,
+          "dv_net": 29.11,
+          "dv_m2m_dd": 11.17
+        },
+        "tp0.85_sl1.00": {
+          "dev_net": 12.32,
+          "val_net": 7.77,
+          "dv_net": 20.09,
+          "dv_m2m_dd": 11.48
+        },
+        "tp1.15_sl1.00": {
+          "dev_net": 8.36,
+          "val_net": 15.42,
+          "dv_net": 23.78,
+          "dv_m2m_dd": 12.66
+        },
+        "tp1.00_sl0.85": {
+          "dev_net": 17.1,
+          "val_net": 13.35,
+          "dv_net": 30.45,
+          "dv_m2m_dd": 10.41
+        },
+        "tp1.00_sl1.15": {
+          "dev_net": 10.59,
+          "val_net": 10.99,
+          "dv_net": 21.58,
+          "dv_m2m_dd": 12.49
+        }
+      }
+    }
+  }
+}

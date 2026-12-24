@@ -1,0 +1,8 @@
+{
+  "version": "PLUS49_GUARD17_V1",
+  "status": "HISTORICAL_BASELINE_RETAINED",
+  "tracked_artifact": "research/v3_plus49_official",
+  "official_source_portfolio": "P3_PLUS49_GUARD17",
+  "manifest_sha256": "6cbc9a2bddec723799b814ddc34437464ea29639c3ba2f9b7a9cdb7fdd7f1997",
+  "registry_sha256": "cd034d733fd17aec47fddda8b458a5d1204b5cec6bbf6d821ad1815c4efc1564"
+}
