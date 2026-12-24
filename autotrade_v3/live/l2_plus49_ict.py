@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from autotrade_v3.strategy.plus49.runtime import ROLLING_WINDOW_BARS, generate_plus49_ict_signals
+from autotrade_v3.strategy.plus49.runtime import ROLLING_WINDOW_BARS, ExitGeometry, generate_plus49_ict_signals
 
 from .l3_execution import V3Signal
 from .strategy_registry import ComboSpec
@@ -20,6 +20,15 @@ class Plus49ICTEngine:
         self.specs = {(c.symbol, int(c.combo_id)): c for c in specs}
         if len(self.specs) != 6 or any(c.signal_variant != "PLUS49_ICT" for c in specs):
             raise ValueError("PLUS49 ICT engine requires exactly six frozen registry specs")
+        # Exit geometry comes from the registry; the setups themselves stay frozen.
+        self.exits = {
+            int(c.combo_id): ExitGeometry(
+                rr_ratio=float(c.rr_ratio or 2.0),
+                sl_buffer_atr=0.25 if c.sl_buffer_atr is None else float(c.sl_buffer_atr),
+                min_sl_pct=c.min_sl_pct, max_sl_pct=c.max_sl_pct,
+            )
+            for c in specs
+        }
 
     @staticmethod
     def _to_direct_m15(frame: pd.DataFrame) -> pd.DataFrame:
@@ -36,7 +45,7 @@ class Plus49ICTEngine:
             return []
         data = self._to_direct_m15(frame.tail(ROLLING_WINDOW_BARS))
         frozen = generate_plus49_ict_signals(
-            {symbol: data}, only_latest_closed=True, rolling_window_bars=ROLLING_WINDOW_BARS
+            {symbol: data}, only_latest_closed=True, rolling_window_bars=ROLLING_WINDOW_BARS, exits=self.exits
         )
         output: list[V3Signal] = []
         for signal in frozen:

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +27,10 @@ REGISTRY_PLUS43_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
 REGISTRY_PLUS49_GUARD17 = "V3_LIVE_49_PLUS49_GUARD17_V1"
 REGISTRY_PLUS43_GUARD17_V2 = "V3_LIVE_44_PLUS43_GUARD17_V2"
 REGISTRY_PLUS49_GUARD17_V2 = "V3_LIVE_49_PLUS49_GUARD17_V2"
-DEFAULT_REGISTRY = REGISTRY_PLUS49_GUARD17_V2
+REGISTRY_PLUS61_STEP1 = "V3_LIVE_49_PLUS61_STEP1_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS61_STEP1
 KNOWN_REGISTRIES = (
+    REGISTRY_PLUS61_STEP1,
     REGISTRY_PLUS49_GUARD17_V2,
     REGISTRY_PLUS49_GUARD17,
     REGISTRY_PLUS43_GUARD17_V2,
@@ -104,6 +106,9 @@ class ComboSpec:
     exit_mode: str = "FIXED_TP_SL"
     rr_ratio: float | None = None
     sl_buffer_atr: float | None = None
+    min_sl_pct: float | None = None
+    max_sl_pct: float | None = None
+    entry_filter: str | None = None
 
     def __post_init__(self) -> None:
         if self.window_bars is not None:
@@ -135,6 +140,10 @@ class ComboSpec:
         if self.combo_name is not None:
             spec.update(combo_name=self.combo_name, exit_mode=self.exit_mode,
                         rr_ratio=self.rr_ratio, sl_buffer_atr=self.sl_buffer_atr)
+        # Added only when set, so the hashes of older registries do not change.
+        for name in ("min_sl_pct", "max_sl_pct", "entry_filter"):
+            if getattr(self, name) is not None:
+                spec[name] = getattr(self, name)
         return spec
 
     @property
@@ -378,12 +387,45 @@ def _load_plus49(name: str = REGISTRY_PLUS49_GUARD17) -> StrategyRegistry:
 _CACHE: dict[str, StrategyRegistry] = {}
 
 
+OVERLAY_FIELDS = frozenset({"tp_pct", "sl_pct", "rr_ratio", "sl_buffer_atr", "min_sl_pct", "max_sl_pct", "entry_filter"})
+
+
+def _load_overlay(name: str) -> StrategyRegistry:
+    """A base registry plus explicit per-combo changes; everything not listed is the base's."""
+    from autotrade_v3.execution_guard import build_guard17_entries, compute_guard17_registry_hash, guard_version_for_registry
+
+    raw = json.loads((_DIR / f"{name}.json").read_text(encoding="utf-8"))
+    if raw.get("registry_version") != name:
+        raise ValueError(f"registry file declares {raw.get('registry_version')!r}")
+    base = load_registry(raw["base_registry"])
+    changes: dict[tuple[str, int], dict] = {}
+    for c in raw["overrides"]:
+        key = (str(c["symbol"]), int(c["combo_id"]))
+        fields = {k: v for k, v in c.items() if k not in ("symbol", "combo_id", "display_id")}
+        if key in changes or base.get(*key) is None or not fields or not set(fields) <= OVERLAY_FIELDS:
+            raise ValueError(f"{name}: invalid override {c}")
+        changes[key] = fields
+    combos = tuple(replace(c, **changes.get((c.symbol, c.combo_id), {})) for c in base.combos)
+    gver = guard_version_for_registry(name)
+    entries = build_guard17_entries(
+        [{"symbol": c.symbol, "combo_id": c.combo_id, "combo_name": c.token, "timeframe": c.native_timeframe,
+          "source_group": "TV20" if c.signal_variant == "TV21" else "PRUNE23", "tp_pct": c.tp_pct, "sl_pct": c.sl_pct}
+         for c in combos if c.signal_variant != "PLUS49_ICT"], version=gver)
+    return StrategyRegistry(
+        version=f"{name}@1.0.0", combos=combos, new6_signal_mode=base.new6_signal_mode, h1_both_1=base.h1_both_1,
+        provenance={"source": f"{raw['base_registry']} + overrides", "parent_source": raw["parent_source"]},
+        guard_registry_hash=compute_guard17_registry_hash(entries, version=gver),
+    )
+
+
 def load_registry(version: str | None = None) -> StrategyRegistry:
     v = (version or DEFAULT_REGISTRY).strip().upper()
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        if v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
+        if v == REGISTRY_PLUS61_STEP1:
+            _CACHE[v] = _load_overlay(v)
+        elif v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
             _CACHE[v] = _load_plus49(v)
         elif v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS43_GUARD17_V2, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1):
             _CACHE[v] = _load_plus44_44(v)

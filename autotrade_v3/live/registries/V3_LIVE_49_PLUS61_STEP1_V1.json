@@ -1,0 +1,51 @@
+{
+  "registry_version": "V3_LIVE_49_PLUS61_STEP1_V1",
+  "base_registry": "V3_LIVE_49_PLUS49_GUARD17_V2",
+  "parent_source": {
+    "strategy": "PLUS61_OPT_V1",
+    "lab_source_commit": "330602e",
+    "rollback_registry": "V3_LIVE_49_PLUS49_GUARD17_V2"
+  },
+  "overrides": [
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 7,
+      "display_id": "ETH-USDT/C7",
+      "tp_pct": 0.020699999999999996,
+      "sl_pct": 0.010349999999999998,
+      "entry_filter": "NO_H4_ATR_Q90"
+    },
+    {
+      "symbol": "BTC-USDT",
+      "combo_id": 49001,
+      "display_id": "BTC_HY08",
+      "sl_buffer_atr": 0.35,
+      "min_sl_pct": 0.006
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 49002,
+      "display_id": "ETH_HY08",
+      "max_sl_pct": 0.04
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 49003,
+      "display_id": "ETH_A2",
+      "rr_ratio": 2.75,
+      "max_sl_pct": 0.04
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 49004,
+      "display_id": "ETH_A3",
+      "max_sl_pct": 0.04
+    },
+    {
+      "symbol": "ETH-USDT",
+      "combo_id": 49005,
+      "display_id": "ETH_V3",
+      "max_sl_pct": 0.04
+    }
+  ]
+}

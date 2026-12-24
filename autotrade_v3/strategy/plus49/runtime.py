@@ -6,8 +6,8 @@ their production identities and keeps the E2 structure stop / fixed RR2 exit.
 """
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import Iterable
+from dataclasses import dataclass, replace
+from typing import Iterable, Mapping
 
 import numpy as np
 import pandas as pd
@@ -56,6 +56,36 @@ ICT_SYMBOLS: dict[str, str] = {
 }
 
 
+@dataclass(frozen=True)
+class ExitGeometry:
+    """E2 structure exit of one variant. Defaults are the frozen PLUS49 values."""
+
+    rr_ratio: float = 2.0
+    sl_buffer_atr: float = 0.25
+    min_sl_pct: float | None = None
+    max_sl_pct: float | None = None
+
+
+def _clamp_exit(signal: Signal, geometry: ExitGeometry) -> Signal:
+    """Lab ``opt_ict6`` order: raise to min SL, cap at max SL, then TP = SL x RR."""
+    if geometry.min_sl_pct is None and geometry.max_sl_pct is None:
+        return signal
+    sl_pct = float(signal.sl_pct)
+    if geometry.min_sl_pct is not None:
+        sl_pct = max(sl_pct, geometry.min_sl_pct)
+    if geometry.max_sl_pct is not None:
+        sl_pct = min(sl_pct, geometry.max_sl_pct)
+    tp_pct = sl_pct * geometry.rr_ratio
+    direction = 1.0 if signal.side == "BUY" else -1.0
+    policy = replace(signal.exit_policy, tp_pct=tp_pct, sl_pct=sl_pct)
+    return replace(
+        signal, tp_pct=tp_pct, sl_pct=sl_pct,
+        tp_price=signal.entry_price * (1.0 + direction * tp_pct),
+        sl_price=signal.entry_price * (1.0 - direction * sl_pct),
+        exit_policy=policy, exit_policy_hash=policy.get_policy_hash(),
+    )
+
+
 def _freeze_identity(key: str, signals: Iterable[Signal]) -> list[Signal]:
     """Apply production IDs without changing signal or exit geometry."""
     return [
@@ -74,18 +104,25 @@ def _signals_for_symbol(
     symbol: str,
     features: dict[str, dict],
     cfg: StrategyLabConfig,
+    exits: Mapping[int, ExitGeometry] | None = None,
 ) -> list[Signal]:
     selected: dict[str, list[Signal]] = {}
+
+    def geometry(key: str) -> tuple[StrategyLabConfig, float]:
+        g = (exits or {}).get(ICT_IDS[key]) or ExitGeometry()
+        return replace(cfg, e2_sl_buffer_atr=g.sl_buffer_atr, rr_ratio=g.rr_ratio), g.rr_ratio
 
     hy08 = [
         setup
         for setup in generate_hybrid_setups(symbol, features, cfg)
         if setup.strategy == "HY08_PO3_ADX_REGIME"
     ]
+    hy08_key = "BTC_HY08" if symbol == "BTC-USDT" else "ETH_HY08"
+    exit_cfg, rr = geometry(hy08_key)
     hy08_signals, _ = hybrid_setups_to_signals(
-        hy08, "E2_STRUCTURE_FIXED_RR", cfg, rr_override=2.0
+        hy08, "E2_STRUCTURE_FIXED_RR", exit_cfg, rr_override=rr
     )
-    selected["BTC_HY08" if symbol == "BTC-USDT" else "ETH_HY08"] = hy08_signals
+    selected[hy08_key] = hy08_signals
 
     if symbol == "ETH-USDT":
         for key, model in (
@@ -93,11 +130,12 @@ def _signals_for_symbol(
             ("ETH_A3", "A3_ADX_CHOP"),
         ):
             setups = generate_ict07_accum_model(symbol, features, model, cfg)
+            exit_cfg, rr = geometry(key)
             signals, _ = hybrid_setups_to_signals(
                 setups,
                 "E2_STRUCTURE_FIXED_RR",
-                cfg,
-                rr_override=2.0,
+                exit_cfg,
+                rr_override=rr,
                 combo_id_override=42900,
             )
             selected[key] = signals
@@ -118,16 +156,16 @@ def _signals_for_symbol(
             if np.isfinite(eth_m15.iloc[row_by_close[setup.feature_timestamp]]["bbw_pct"])
             and float(eth_m15.iloc[row_by_close[setup.feature_timestamp]]["bbw_pct"]) <= 0.35
         ]
-        selected["ETH_V3"] = setups_to_signals(
-            v3, "E2_STRUCTURE_FIXED_RR", cfg, rr_override=2.0
-        )[0]
-        selected["ETH_ICT07"] = setups_to_signals(
-            original, "E2_STRUCTURE_FIXED_RR", cfg, rr_override=2.0
-        )[0]
+        for key, setups in (("ETH_V3", v3), ("ETH_ICT07", original)):
+            exit_cfg, rr = geometry(key)
+            selected[key] = setups_to_signals(
+                setups, "E2_STRUCTURE_FIXED_RR", exit_cfg, rr_override=rr
+            )[0]
 
     output: list[Signal] = []
     for key, signals in selected.items():
-        output.extend(_freeze_identity(key, signals))
+        g = (exits or {}).get(ICT_IDS[key]) or ExitGeometry()
+        output.extend(_clamp_exit(signal, g) for signal in _freeze_identity(key, signals))
     return output
 
 
@@ -136,12 +174,14 @@ def generate_plus49_ict_signals(
     *,
     only_latest_closed: bool = False,
     rolling_window_bars: int | None = None,
+    exits: Mapping[int, ExitGeometry] | None = None,
 ) -> list[Signal]:
     """Generate the six frozen strategies from direct, closed M15 candles.
 
     Symbols are evaluated independently.  A gap, duplicate or non-M15 cadence
     fails closed in the inherited input validator.  ``rolling_window_bars`` is
     used by live L2 to reconstruct state from the enforced 3,400-bar window.
+    ``exits`` maps combo_id to its exit geometry; missing ids keep the frozen one.
     """
     cfg = StrategyLabConfig()
     output: list[Signal] = []
@@ -153,7 +193,7 @@ def generate_plus49_ict_signals(
         if frame.empty:
             continue
         features = compute_hybrid_features({symbol: frame}, cfg, pct_window=200)
-        signals = _signals_for_symbol(symbol, features, cfg)
+        signals = _signals_for_symbol(symbol, features, cfg, exits)
         if only_latest_closed:
             if not isinstance(frame.index, pd.DatetimeIndex):
                 raise ValueError(f"{symbol} M15 requires a DatetimeIndex of bar-open times")
