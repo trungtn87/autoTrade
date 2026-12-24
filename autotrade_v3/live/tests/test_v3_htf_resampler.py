@@ -63,7 +63,7 @@ def test_normalize_and_timeframe_metadata() -> None:
     assert bars_per_bucket("D1") == 96
 
     with pytest.raises(ValueError, match="Khung thời gian"):
-        normalize_htf("1h")
+        normalize_htf("30m")
 
 
 def test_utc_close_boundaries_match_lab_schedule() -> None:

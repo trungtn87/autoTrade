@@ -11,7 +11,7 @@ from autotrade_v3.live.config import V3Settings
 from autotrade_v3.live.strategy_registry import (
     REGISTRY_PLUS49_GUARD17,
     REGISTRY_PLUS49_GUARD17_V2,
-    REGISTRY_PLUS61_STEP1,
+    REGISTRY_PLUS61_STEP2,
     load_registry,
 )
 
@@ -24,14 +24,14 @@ def empty_env(monkeypatch):
     return monkeypatch
 
 
-def test_settings_default_registry_is_step1_from_empty_env(empty_env) -> None:
-    assert V3Settings().strategy_registry == REGISTRY_PLUS61_STEP1
+def test_settings_default_registry_is_step2_from_empty_env(empty_env) -> None:
+    assert V3Settings().strategy_registry == REGISTRY_PLUS61_STEP2
 
 
 def test_live_path_resolves_to_v2_with_guard_v2_modes(empty_env) -> None:
     reg = load_registry(V3Settings().strategy_registry)  # same path as app.py -> L2Strategy
-    assert reg.version.startswith(REGISTRY_PLUS61_STEP1)
-    assert len(reg.combos) == 49
+    assert reg.version.startswith(REGISTRY_PLUS61_STEP2)
+    assert len(reg.combos) == 58
     by_key = {c.key: c for c in reg.combos}
     for key in ("BTC-USDT/2", "ETH-USDT/6", "ETH-USDT/31017"):
         assert by_key[key].guard_mode == GUARD17_V2_MODES.get(key, "M0"), key
@@ -65,7 +65,7 @@ FULLY_SYNCED_PENDING = {  # still waiting for breakeven / time-stop support in L
 }
 
 
-def test_step1_matches_the_lab_on_every_field_except_the_pending_combos(empty_env) -> None:
+def test_default_matches_the_lab_on_every_field_except_the_pending_combos(empty_env) -> None:
     def num(v):
         return float(v) if v not in ("", None) else None
 
@@ -78,6 +78,7 @@ def test_step1_matches_the_lab_on_every_field_except_the_pending_combos(empty_en
         same = (c.guard_mode == r["guard_mode"] and (c.entry_filter or "NONE") == r["filter_name"]
                 and num(r["be_trigger_ratio"]) is None and num(r["max_bars_held"]) is None)
         fields = (("rr_ratio", "sl_buffer_atr", "min_sl_pct", "max_sl_pct") if c.exit_mode == "STRUCTURE_FIXED_RR"
+                  else ("rr_ratio", "min_sl_pct", "max_sl_pct") if c.signal_variant == "PLUS61_NEW"
                   else ("tp_pct", "sl_pct"))
         for f in fields:
             live, lab = getattr(c, f), num(r[f])

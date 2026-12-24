@@ -13,9 +13,11 @@ import pytest
 from autotrade_v3.live.config import V3Settings
 from autotrade_v3.live.l2_lab5 import BTC, DYNAMIC_SL_KEYS, ETH, Lab5Engine, M15_MS
 from autotrade_v3.live.l2_lab10 import V3Lab10Strategy
+from autotrade_v3.live.l2_plus61_new import NewSignal
 from autotrade_v3.live.strategy_registry import KNOWN_REGISTRIES, load_registry
 from autotrade_v3.live.tests.fakes import PRICE, build
 
+NEW_SL = 0.0173  # per-signal ATR stop of the PLUS61_NEW strategies
 DYNAMIC_SL = 0.0104  # what the strategy code computed for this signal; differs from the nominal SL
 
 
@@ -70,6 +72,12 @@ def _signals(monkeypatch, registry, side: str):
                                 tp_price=px * (1 + sign * 0.02), sl_price=px * (1 - sign * 0.01), tp_pct=0.02, sl_pct=0.01)
                 for c in registry.combos if c.signal_variant == "PLUS49_ICT" and c.symbol == sym]
 
+    def new_strategies(spec, m15, bars=None):
+        close_ms = int(m15["open_time"].iloc[-1]) + M15_MS - 1 if "open_time" in m15 else (
+            int(m15.index[-1].value // 1_000_000) + M15_MS - 1)
+        return [NewSignal(close_ms, side, PRICE[spec.symbol], NEW_SL * spec.rr_ratio, NEW_SL)]
+
+    monkeypatch.setattr("autotrade_v3.live.l2_plus61_new.generate_new_signals", new_strategies)
     monkeypatch.setattr("autotrade_v3.live.l2_tv21.evaluate_tv21_bars", last_bar_signal)
     monkeypatch.setattr("autotrade_v3.live.l2_plus49_ict.generate_plus49_ict_signals", ict)
     engine = Lab5Engine(registry, strategy=_AllCombosStrategy(side))
@@ -93,6 +101,8 @@ def test_default_registry_levels_reach_the_exchange_orders(monkeypatch, side) ->
         px = PRICE[s.symbol]
         if spec.exit_mode == "STRUCTURE_FIXED_RR":
             tp, sl = px * (1 + d * 0.01 * spec.rr_ratio), px * (1 - d * 0.01)
+        elif spec.signal_variant == "PLUS61_NEW":
+            tp, sl = px * (1 + d * NEW_SL * spec.rr_ratio), px * (1 - d * NEW_SL)
         else:
             sl_pct = DYNAMIC_SL if (s.symbol, s.combo) in DYNAMIC_SL_KEYS else spec.sl_pct
             tp, sl = px * (1 + d * spec.tp_pct), px * (1 - d * sl_pct)
@@ -108,8 +118,8 @@ def test_every_known_registry_drives_engine_levels(monkeypatch, name) -> None:
     registry = load_registry(name)
     for s in _signals(monkeypatch, registry, "BUY"):
         spec = registry.get(s.symbol, s.combo)
-        if spec.exit_mode == "STRUCTURE_FIXED_RR":
-            continue
+        if spec.exit_mode == "STRUCTURE_FIXED_RR" or spec.signal_variant == "PLUS61_NEW":
+            continue  # sized per signal
         assert s.tp_pct == pytest.approx(spec.tp_pct), spec.key
         if (s.symbol, s.combo) not in DYNAMIC_SL_KEYS:
             assert s.sl_pct == pytest.approx(spec.sl_pct), spec.key
@@ -129,4 +139,4 @@ def test_guard_version_and_dashboard_counts_follow_the_registry(monkeypatch) -> 
 
     payload = build_payload(orders=[], results=[], finances={}, signals=[], errors=[], candle_last_close={},
                             now_ms=0, days=30, public=False)
-    assert payload["execution_guard"]["strategy_counts"] == {"M3": 9, "M2": 5, "M1": 4}
+    assert payload["execution_guard"]["strategy_counts"] == {"M3": 11, "M2": 9, "M1": 5}

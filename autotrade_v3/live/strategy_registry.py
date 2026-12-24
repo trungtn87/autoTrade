@@ -28,8 +28,10 @@ REGISTRY_PLUS49_GUARD17 = "V3_LIVE_49_PLUS49_GUARD17_V1"
 REGISTRY_PLUS43_GUARD17_V2 = "V3_LIVE_44_PLUS43_GUARD17_V2"
 REGISTRY_PLUS49_GUARD17_V2 = "V3_LIVE_49_PLUS49_GUARD17_V2"
 REGISTRY_PLUS61_STEP1 = "V3_LIVE_49_PLUS61_STEP1_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS61_STEP1
+REGISTRY_PLUS61_STEP2 = "V3_LIVE_58_PLUS61_STEP2_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS61_STEP2
 KNOWN_REGISTRIES = (
+    REGISTRY_PLUS61_STEP2,
     REGISTRY_PLUS61_STEP1,
     REGISTRY_PLUS49_GUARD17_V2,
     REGISTRY_PLUS49_GUARD17,
@@ -79,6 +81,19 @@ def case_name(combo: int) -> str:
         49005: "ETH_V3",
         49006: "ETH_ICT07",
     }
+    plus61_names = {
+        61001: "N2_ETH_H2_LB48",
+        61004: "N4_BTC_H1_RSI4",
+        61005: "BTC_N5_H6",
+        61007: "ETH_N6_H2",
+        61008: "ETH_N6_H6",
+        61009: "BTC_N7_H6",
+        61010: "ETH_N7_H2",
+        61011: "ETH_N7_H4",
+        61012: "BTC_N8_H6",
+    }
+    if combo in plus61_names:
+        return plus61_names[combo]
     if combo in plus49_names:
         return plus49_names[combo]
     return "TIER" if combo == 11 else f"C{combo}"
@@ -390,6 +405,20 @@ _CACHE: dict[str, StrategyRegistry] = {}
 OVERLAY_FIELDS = frozenset({"tp_pct", "sl_pct", "rr_ratio", "sl_buffer_atr", "min_sl_pct", "max_sl_pct", "entry_filter"})
 
 
+def _plus61_addition(c: dict) -> ComboSpec:
+    """New PLUS61 strategy. TP/SL are sized per signal; ``tp_pct``/``sl_pct`` here are only the widest allowed."""
+    if case_name(int(c["combo_id"])) != c["combo_name"]:
+        raise ValueError(f"unknown PLUS61 combo {c['combo_id']}/{c['combo_name']}")
+    max_sl = float(c["max_sl_pct"])
+    return ComboSpec(
+        symbol=str(c["symbol"]), combo_id=int(c["combo_id"]), native_timeframe=str(c["timeframe"]), is_new6=False,
+        entry_variant="PLUS61_NEW_V1", entry=dict(c["entry"]), layer2="NONE",
+        tp_pct=round(float(c["entry"].get("tp_basis_max_sl_pct", max_sl)) * float(c["rr_ratio"]), 10), sl_pct=max_sl,
+        signal_variant="PLUS61_NEW", window_bars=max_window_bars_for(c["symbol"]), guard_mode=str(c["guard_mode"]),
+        combo_name=str(c["combo_name"]), rr_ratio=float(c["rr_ratio"]), min_sl_pct=float(c["min_sl_pct"]),
+        max_sl_pct=max_sl)
+
+
 def _load_overlay(name: str) -> StrategyRegistry:
     """A base registry plus explicit per-combo changes; everything not listed is the base's."""
     from autotrade_v3.execution_guard import build_guard17_entries, compute_guard17_registry_hash, guard_version_for_registry
@@ -406,11 +435,14 @@ def _load_overlay(name: str) -> StrategyRegistry:
             raise ValueError(f"{name}: invalid override {c}")
         changes[key] = fields
     combos = tuple(replace(c, **changes.get((c.symbol, c.combo_id), {})) for c in base.combos)
+    combos += tuple(_plus61_addition(c) for c in raw.get("additions", []))
+    if len({(c.symbol, c.combo_id) for c in combos}) != len(combos):
+        raise ValueError(f"{name}: duplicate combo in additions")
     gver = guard_version_for_registry(name)
     entries = build_guard17_entries(
         [{"symbol": c.symbol, "combo_id": c.combo_id, "combo_name": c.token, "timeframe": c.native_timeframe,
           "source_group": "TV20" if c.signal_variant == "TV21" else "PRUNE23", "tp_pct": c.tp_pct, "sl_pct": c.sl_pct}
-         for c in combos if c.signal_variant != "PLUS49_ICT"], version=gver)
+         for c in combos if c.signal_variant not in ("PLUS49_ICT", "PLUS61_NEW")], version=gver)
     return StrategyRegistry(
         version=f"{name}@1.0.0", combos=combos, new6_signal_mode=base.new6_signal_mode, h1_both_1=base.h1_both_1,
         provenance={"source": f"{raw['base_registry']} + overrides", "parent_source": raw["parent_source"]},
@@ -423,7 +455,7 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        if v == REGISTRY_PLUS61_STEP1:
+        if v in (REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2):
             _CACHE[v] = _load_overlay(v)
         elif v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
             _CACHE[v] = _load_plus49(v)
