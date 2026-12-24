@@ -109,9 +109,23 @@ or rollback.
 
 ## Required cutover checks
 
+### PLUS63: two more strategies (2026-12-24)
+
+`V3_LIVE_63_PLUS63_OPT_V1` is the production default: `V3_LIVE_61_PLUS61_OPT_V1`
+unchanged, plus O2 ETH H4 and O8 BTC H6 (lab `research/v3_plus61_orthogonal_lab`),
+guard M0, TP/SL set once at entry.
+
+O2 ETH reads BTC candles too. It is evaluated when the second of the two coins closes
+the same M15 candle, so no other strategy waits for it. Its order can therefore go out
+as late as the slower feed; if that candle only arrives after the next M15 close, the
+signal is dropped. An error there is logged as `cross_calculate` and retried after a minute.
+
+Rollback: `V3_STRATEGY_REGISTRY=V3_LIVE_61_PLUS61_OPT_V1` and restart. Open positions
+keep their TP/SL.
+
 ### PLUS61 complete: 61 strategies (2026-12-24)
 
-`V3_LIVE_61_PLUS61_OPT_V1` is the production default. On top of
+`V3_LIVE_61_PLUS61_OPT_V1` was the production default. On top of
 `V3_LIVE_58_PLUS61_STEP2_V1` it moves the last 14 combos to the local TP/SL (TV07
 guard M1 to M0, ICT07 stop capped at 4%) and adds N3 BTC, N3 ETH and N5 ETH.
 

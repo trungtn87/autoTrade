@@ -72,7 +72,7 @@ def _signals(monkeypatch, registry, side: str):
                                 tp_price=px * (1 + sign * 0.02), sl_price=px * (1 - sign * 0.01), tp_pct=0.02, sl_pct=0.01)
                 for c in registry.combos if c.signal_variant == "PLUS49_ICT" and c.symbol == sym]
 
-    def new_strategies(spec, m15, bars=None):
+    def new_strategies(spec, m15, bars=None, peer=None):
         close_ms = int(m15["open_time"].iloc[-1]) + M15_MS - 1 if "open_time" in m15 else (
             int(m15.index[-1].value // 1_000_000) + M15_MS - 1)
         return [NewSignal(close_ms, side, PRICE[spec.symbol], NEW_SL * spec.rr_ratio, NEW_SL)]
@@ -81,7 +81,9 @@ def _signals(monkeypatch, registry, side: str):
     monkeypatch.setattr("autotrade_v3.live.l2_tv21.evaluate_tv21_bars", last_bar_signal)
     monkeypatch.setattr("autotrade_v3.live.l2_plus49_ict.generate_plus49_ict_signals", ict)
     engine = Lab5Engine(registry, strategy=_AllCombosStrategy(side))
-    return [s for sym in (BTC, ETH) for s in engine.calculate(sym, {sym: _frame(sym)})]
+    frames = {sym: _frame(sym) for sym in (BTC, ETH)}
+    signals = [s for sym in frames for s in engine.calculate(sym, {sym: frames[sym]})]
+    return signals + (engine.new_engine.calculate_cross(frames) if engine.new_engine else [])
 
 
 @pytest.mark.parametrize("side", ["BUY", "SELL"])
