@@ -29,8 +29,10 @@ REGISTRY_PLUS43_GUARD17_V2 = "V3_LIVE_44_PLUS43_GUARD17_V2"
 REGISTRY_PLUS49_GUARD17_V2 = "V3_LIVE_49_PLUS49_GUARD17_V2"
 REGISTRY_PLUS61_STEP1 = "V3_LIVE_49_PLUS61_STEP1_V1"
 REGISTRY_PLUS61_STEP2 = "V3_LIVE_58_PLUS61_STEP2_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS61_STEP2
+REGISTRY_PLUS61_FINAL = "V3_LIVE_61_PLUS61_OPT_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS61_FINAL
 KNOWN_REGISTRIES = (
+    REGISTRY_PLUS61_FINAL,
     REGISTRY_PLUS61_STEP2,
     REGISTRY_PLUS61_STEP1,
     REGISTRY_PLUS49_GUARD17_V2,
@@ -83,8 +85,11 @@ def case_name(combo: int) -> str:
     }
     plus61_names = {
         61001: "N2_ETH_H2_LB48",
+        61002: "N3_ETH_H2_BBKC12",
+        61003: "N3_BTC_H2_BBKC12",
         61004: "N4_BTC_H1_RSI4",
         61005: "BTC_N5_H6",
+        61006: "ETH_N5_H6",
         61007: "ETH_N6_H2",
         61008: "ETH_N6_H6",
         61009: "BTC_N7_H6",
@@ -402,7 +407,7 @@ def _load_plus49(name: str = REGISTRY_PLUS49_GUARD17) -> StrategyRegistry:
 _CACHE: dict[str, StrategyRegistry] = {}
 
 
-OVERLAY_FIELDS = frozenset({"tp_pct", "sl_pct", "rr_ratio", "sl_buffer_atr", "min_sl_pct", "max_sl_pct", "entry_filter"})
+OVERLAY_FIELDS = frozenset({"tp_pct", "sl_pct", "rr_ratio", "sl_buffer_atr", "min_sl_pct", "max_sl_pct", "entry_filter", "guard_mode"})
 
 
 def _plus61_addition(c: dict) -> ComboSpec:
@@ -443,6 +448,10 @@ def _load_overlay(name: str) -> StrategyRegistry:
         [{"symbol": c.symbol, "combo_id": c.combo_id, "combo_name": c.token, "timeframe": c.native_timeframe,
           "source_group": "TV20" if c.signal_variant == "TV21" else "PRUNE23", "tp_pct": c.tp_pct, "sl_pct": c.sl_pct}
          for c in combos if c.signal_variant not in ("PLUS49_ICT", "PLUS61_NEW")], version=gver)
+    contract = {e.strategy_key: e.guard_mode for e in entries}
+    wrong = [c.key for c in combos if contract.get(c.key, c.guard_mode) != c.guard_mode]
+    if wrong:
+        raise ValueError(f"{name}: guard modes differ from {gver}: {wrong}")
     return StrategyRegistry(
         version=f"{name}@1.0.0", combos=combos, new6_signal_mode=base.new6_signal_mode, h1_both_1=base.h1_both_1,
         provenance={"source": f"{raw['base_registry']} + overrides", "parent_source": raw["parent_source"]},
@@ -455,7 +464,7 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        if v in (REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2):
+        if v in (REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2, REGISTRY_PLUS61_FINAL):
             _CACHE[v] = _load_overlay(v)
         elif v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
             _CACHE[v] = _load_plus49(v)

@@ -157,7 +157,7 @@ def test_mock_tp_sl_are_derived_from_the_real_fill():
     _, store, client, *_rest, executor = build()
     s = sig()
     r = executor.execute(s)
-    assert r["tp_price"] == pytest.approx(r["avg_price"] * 1.02)          # BTC C1 tp_pct 2.0%
+    assert r["tp_price"] == pytest.approx(r["avg_price"] * 1.027)         # BTC C1 tp_pct 2.7%
     assert r["sl_price"] == pytest.approx(r["avg_price"] * (1 - 0.008))    # BTC C1 sl_pct 0.8%
     assert not [p for p in client.order_posts if p["type"] == "TRAILING_STOP_MARKET"]
 
@@ -461,7 +461,7 @@ def test_l4_never_touches_v2_tables_or_collector():
         assert "FROM autotrade_analytics" not in code and "CollectorRuntime" not in code and "processed_targets" not in code
 
 
-@pytest.mark.parametrize("side,tp_mul,sl_mul", [("BUY", 1.02, 0.992), ("SELL", 0.98, 1.008)])
+@pytest.mark.parametrize("side,tp_mul,sl_mul", [("BUY", 1.027, 0.992), ("SELL", 0.973, 1.008)])
 def test_fixed_tp_sl_long_and_short_formulas_from_real_fill(side, tp_mul, sl_mul):
     _, store, client, *_rest, executor = build()
     r = executor.execute(sig(side=side))

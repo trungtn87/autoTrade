@@ -11,11 +11,21 @@ from .config import (
     GUARD17_V2_MODES,
     GUARD17_VERSION,
     GUARD17_V2_VERSION,
+    GUARD17_V3_MODES,
+    GUARD17_V3_VERSION,
     SIDE_POLICY,
     GuardMode,
     canonical_strategy_key,
     get_timeframe_guard_spec,
 )
+
+
+# version -> (modes, expected mode counts over the 43 strategies)
+_CONTRACTS: dict[str, tuple[dict[str, GuardMode], dict[str, int]]] = {
+    GUARD17_VERSION: (GUARD17_MODES, {"M3": 7, "M2": 6, "M1": 4, "M0": 26}),
+    GUARD17_V2_VERSION: (GUARD17_V2_MODES, {"M3": 9, "M2": 5, "M1": 4, "M0": 25}),
+    GUARD17_V3_VERSION: (GUARD17_V3_MODES, {"M3": 9, "M2": 5, "M1": 3, "M0": 26}),
+}
 
 
 @dataclass(frozen=True)
@@ -58,7 +68,7 @@ class Guard17Entry:
 
 def build_guard17_entries(raw_combos: Iterable[dict[str, object]], *, version: str = GUARD17_VERSION) -> list[Guard17Entry]:
     """Construct validated GUARD17 entries from canonical combo dictionaries."""
-    modes = GUARD17_V2_MODES if version == GUARD17_V2_VERSION else GUARD17_MODES
+    modes, _ = _CONTRACTS[version]
     entries: list[Guard17Entry] = []
     for raw in raw_combos:
         sym = str(raw["symbol"]).strip().upper()
@@ -96,7 +106,7 @@ def build_guard17_entries(raw_combos: Iterable[dict[str, object]], *, version: s
 
 def validate_guard17_registry(entries: list[Guard17Entry], *, version: str = GUARD17_VERSION) -> None:
     """Enforce exact GUARD17 invariants: 43 unique keys, per-version mode counts."""
-    modes = GUARD17_V2_MODES if version == GUARD17_V2_VERSION else GUARD17_MODES
+    modes, expected_counts = _CONTRACTS[version]
     if len(entries) != 43:
         raise ValueError(f"{version} must contain exactly 43 strategies, got {len(entries)}")
     keys = [e.strategy_key for e in entries]
@@ -114,7 +124,6 @@ def validate_guard17_registry(entries: list[Guard17Entry], *, version: str = GUA
     counts: dict[str, int] = {"M0": 0, "M1": 0, "M2": 0, "M3": 0}
     for e in entries:
         counts[e.guard_mode] += 1
-    expected_counts = {"M3": 9, "M2": 5, "M1": 4, "M0": 25} if version == GUARD17_V2_VERSION else {"M3": 7, "M2": 6, "M1": 4, "M0": 26}
     if counts != expected_counts:
         raise ValueError(f"{version} mode counts mismatch: {counts} vs {expected_counts}")
 

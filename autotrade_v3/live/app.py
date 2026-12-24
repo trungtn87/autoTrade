@@ -18,7 +18,6 @@ from .l1_data import STEP_15M_MS, L1Data, expected_closed_open
 from .l2_strategy import L2Strategy
 from .l3_execution import L3Executor
 from .l3_guard import ExecutionGuardLive
-from .l4_exit_plan import ExitPlanObserver
 from .l4_leftover import LeftoverCleaner, v3_threads_busy
 from .l4_sl_resize import SLResizePoller
 from .l4_control import ControlLog, HourlySync, L4Reader
@@ -70,9 +69,6 @@ class Runtime:
                                              interval_sec=s.sl_resize_poll_sec)
         self.hourly = HourlySync(self.store, self.control, admit=self._archive_ready, client=self.client, after_sync=self.leftover.request,
                                  after_finance=getattr(self.alert, "flush_reconciled", None))
-        self.exit_plans = ExitPlanObserver(
-            self.store, self.candles, mode=s.exit_plan_mode,
-            forming_candle=lambda sym: self.stream.forming_candle(sym) if self.stream is not None else None)
         self.stream = None
         self._processed: dict[str, int] = {}  # latest candle persisted by L1
         self._l2_last_success: dict[str, int] = {}  # L2 completed calculation and dispatch
@@ -284,7 +280,6 @@ class Runtime:
             self.hourly.start()
             if s.execution_enabled:
                 self.sl_resize_poll.start()
-                self.exit_plans.start()
         if s.websocket_enabled:
             threading.Thread(target=self._start_data, name="v3-data-start", daemon=True).start()
         else:
@@ -323,7 +318,6 @@ class Runtime:
             self.stream.stop()
         self.hourly.stop()
         self.sl_resize_poll.stop()
-        self.exit_plans.stop()
         self.alert.stop()
 
     # ---- views ---------------------------------------------------------
@@ -348,7 +342,6 @@ class Runtime:
             "hourly_sync": self.hourly.status(),
             "leftover_cleanup": self.leftover.status(),
             "sl_resize": self.sl_resize_poll.status(),
-            "exit_plans": self.exit_plans.status(),
             "execution_guard": self.guard.status(),
             "legacy_v2_trading": False,
         })

@@ -1,4 +1,4 @@
-"""PLUS61 step 2: nine new strategies with fixed per-signal TP/SL.
+"""PLUS61 new strategies (nine in step 2, all twelve in the final registry) with fixed per-signal TP/SL.
 
 ``fixtures/lab_plus61_new_signals.json`` holds [close_ms, side, tp_pct, sl_pct] produced by the lab code
 (v3_lab 330602e, including its P3 exit caps) on the candles built by ``synthetic_m15``.
@@ -15,12 +15,13 @@ import pytest
 
 from autotrade_v3.execution_guard import get_timeframe_guard_spec
 from autotrade_v3.live.l2_plus61_new import Plus61NewEngine, generate_new_signals
-from autotrade_v3.live.strategy_registry import REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2, load_registry
+from autotrade_v3.live.strategy_registry import REGISTRY_PLUS61_FINAL, REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2, load_registry
 from autotrade_v3.live.tests.fakes import PRICE, build
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXPECTED = json.loads((FIXTURES / "lab_plus61_new_signals.json").read_text(encoding="utf-8"))
-REG = load_registry(REGISTRY_PLUS61_STEP2)
+STEP2 = load_registry(REGISTRY_PLUS61_STEP2)
+REG = load_registry(REGISTRY_PLUS61_FINAL)
 NEW = [c for c in REG.combos if c.signal_variant == "PLUS61_NEW"]
 
 
@@ -54,16 +55,17 @@ def test_step2_adds_exactly_the_nine_lab_strategies() -> None:
     lab = {(r["symbol"], int(r["combo_id"])): r
            for r in csv.DictReader((FIXTURES / "lab_plus61_semantics.csv").open(encoding="utf-8"))
            if int(r["combo_id"]) > 60_000 and not r["be_trigger_ratio"] and not r["max_bars_held"]}
-    assert {(c.symbol, c.combo_id) for c in NEW} == set(lab) and len(NEW) == 9
-    for c in NEW:
+    new = [c for c in STEP2.combos if c.signal_variant == "PLUS61_NEW"]
+    assert {(c.symbol, c.combo_id) for c in new} == set(lab) and len(new) == 9
+    for c in new:
         r = lab[(c.symbol, c.combo_id)]
         assert (c.token, c.combo_name, c.native_timeframe, c.guard_mode) == (
             r["display_id"], r["display_id"], r["timeframe"], r["guard_mode"])
         assert (c.rr_ratio, c.min_sl_pct, c.max_sl_pct) == tuple(
             float(r[k]) for k in ("rr_ratio", "min_sl_pct", "max_sl_pct"))
     old = load_registry(REGISTRY_PLUS61_STEP1)
-    assert [c.spec_hash for c in REG.combos[:49]] == [c.spec_hash for c in old.combos]
-    assert REG.summary()["symbol_counts"] == {"BTC-USDT": 25, "ETH-USDT": 33}
+    assert [c.spec_hash for c in STEP2.combos[:49]] == [c.spec_hash for c in old.combos]
+    assert STEP2.summary()["symbol_counts"] == {"BTC-USDT": 25, "ETH-USDT": 33}
 
 
 @pytest.mark.parametrize("spec", NEW, ids=lambda c: c.token)

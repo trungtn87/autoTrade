@@ -78,11 +78,8 @@ class V3Settings:
     sl_resize_mode: str = field(default_factory=lambda: os.getenv("V3_SL_RESIZE_MODE", "off").strip().lower())
     sl_resize_poll_sec: int = field(default_factory=lambda: max(20, int(os.getenv("V3_SL_RESIZE_POLL_SEC", "30"))))
 
-    # PLUS61 breakeven / time-stop. shadow = log only (default). There is no live mode yet: any other value is off.
-    exit_plan_mode: str = field(default_factory=lambda: os.getenv("V3_EXIT_PLAN_MODE", "shadow").strip().lower())
-
-    # L2 strategy registry: PLUS61 step 2 by default; V3_LIVE_49_PLUS61_STEP1_V1 is the one-variable rollback.
-    strategy_registry: str = field(default_factory=lambda: os.getenv("V3_STRATEGY_REGISTRY", "V3_LIVE_58_PLUS61_STEP2_V1").strip().upper())
+    # L2 strategy registry: PLUS61 (61 combos) by default; V3_LIVE_58_PLUS61_STEP2_V1 is the one-variable rollback.
+    strategy_registry: str = field(default_factory=lambda: os.getenv("V3_STRATEGY_REGISTRY", "V3_LIVE_61_PLUS61_OPT_V1").strip().upper())
 
     # Execution Guard 15m (GUARD17): shadow observes & logs decisions while trading M0; live enforces M1/M2/M3; off disables guard.
     execution_guard_enabled: bool = field(default_factory=lambda: _bool("V3_EXECUTION_GUARD_ENABLED", True))
