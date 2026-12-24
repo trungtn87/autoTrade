@@ -1,0 +1,30 @@
+{
+  "version": "PLUS63_LIVE_FORM",
+  "base_local_version": "PLUS63_OPT_V1",
+  "live_reference": "main@55b05de (V3_LIVE_61_PLUS61_OPT_V1)",
+  "be_enabled": false,
+  "time_stop_enabled": false,
+  "filter_kept": [
+    "ETH-USDT/7: NO_H4_ATR_Q90"
+  ],
+  "parity_61_vs_all_17_b": "PASS",
+  "parity_2_new_vs_plus63_opt_v1": "PASS",
+  "output_files": {
+    "TRADE_LEDGER_PLUS63_LIVE_FORM.parquet": {
+      "sha256": "ac4efc29a1a4814d67d954e1e21cc5d6ad75cf5d1fa71e64d3c626441c99997c",
+      "rows": 26526
+    },
+    "REGISTRY_63_LIVE_FORM.csv": {
+      "sha256": "4cc37e2aec82ad5819fc2dcd9d4dd120b261d1717747ce61a5d56cd376fe35e0",
+      "rows": 63
+    },
+    "combo_semantics.csv": {
+      "sha256": "d0237be0c3b1ecc51afd70e6fad1170b913f5e4e90c0ffbcff7bfdc30fd95068",
+      "rows": 63
+    },
+    "PORTFOLIO_SUMMARY.csv": {
+      "sha256": "0f2fde07218ac5aa9e2392aa87055b9f5cce253045c93e3587e16c8b7e454b6e",
+      "rows": 12
+    }
+  }
+}

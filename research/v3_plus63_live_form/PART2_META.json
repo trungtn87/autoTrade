@@ -1,0 +1,15 @@
+{
+  "entry_veto_source": "main@55b05de:autotrade_v3/execution_guard/entry_veto.py",
+  "peer_unavailable_count": 0,
+  "dev_val_selected_stress": [
+    "ETH-USDT/31007",
+    "ETH-USDT/31008",
+    "ETH-USDT/31022",
+    "ETH-USDT/31030",
+    "ETH-USDT/1"
+  ],
+  "dev_val_rejected_stress": [
+    "BTC-USDT/104",
+    "ETH-USDT/31009"
+  ]
+}
