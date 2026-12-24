@@ -76,6 +76,11 @@ class Runtime:
         self._l2_pending_signals: dict[str, list] = {}
         self._l2_retry_after: dict[str, int] = {}
         self._history_preview: dict[str, dict] = {}
+        # Strategies that read both coins: run once per candle, when the second coin has closed it too.
+        self._snapshots: dict[str, object] = {}
+        self._cross_lock = threading.Lock()
+        self._cross_last_open = -1
+        self._cross_retry_after = 0
         self._symbol_locks = {sym: threading.Lock() for sym in s.symbols}
         self.last_run: dict = {"status": "not_started"}
         self.status = "idle"
@@ -144,6 +149,13 @@ class Runtime:
         if (open_time != expected_closed_open(now_ms)
                 or int(snapshot.latest_close_time) < self.started_ms):
             return  # no historical or superseded Entries
+        self._snapshots[symbol] = snapshot
+        try:
+            self._run_symbol(symbol, snapshot, open_time, now_ms)
+        finally:
+            self._run_cross()  # after this coin's own signals were handed to L3
+
+    def _run_symbol(self, symbol: str, snapshot, open_time: int, now_ms: int) -> None:
         previous = self._l2_pending.get(symbol)
         if previous is not None and int(previous.latest_open_time) != open_time:
             self._l2_pending_signals.pop(symbol, None)
@@ -171,6 +183,31 @@ class Runtime:
                          "signals": [s.event_id for s in signals], "at_ms": int(time.time() * 1000),
                          "execution_enabled": self.settings.execution_enabled}
 
+    def _run_cross(self) -> None:
+        """Strategies that read both coins. Neither coin waits: whichever closes the candle last triggers it.
+
+        If the second coin only arrives after the next M15 close, the signal is dropped, like any late entry.
+        """
+        with self._cross_lock:
+            snaps = dict(self._snapshots)
+            opens = {int(s.latest_open_time) for s in snaps.values()}
+            now_ms = int(time.time() * 1000)
+            if len(snaps) < 2 or len(opens) != 1 or now_ms < self._cross_retry_after:
+                return
+            open_time = opens.pop()
+            if open_time <= self._cross_last_open or open_time != expected_closed_open(now_ms):
+                return
+            try:
+                signals = self.l2.calculate_cross(snaps)
+                if signals:
+                    self.l2.dispatch(signals)
+            except Exception as exc:
+                self._cross_retry_after = now_ms + L2_RETRY_INTERVAL_MS
+                self.control.report("L2", "cross_calculate", f"Chiến lược dùng nến cả hai coin bị lỗi: {exc}",
+                                    symbol="ETH-USDT", details={"latest_open_time": open_time})
+                return
+            self._cross_last_open = open_time
+
     def retry_pending(self, symbol: str, *, force: bool = False) -> None:
         """Retry L2 without REST; discard old bars when a newer M15 has closed."""
         symbol = str(symbol).upper()
@@ -178,6 +215,7 @@ class Runtime:
         with lock:
             snapshot = self._l2_pending.get(symbol)
             if snapshot is None:
+                self._run_cross()
                 return
             now_ms = int(time.time() * 1000)
             open_time = int(snapshot.latest_open_time)

@@ -83,6 +83,13 @@ class L2Strategy:
             self._last_calculated_open[sym] = incoming_open
             return signals
 
+    def calculate_cross(self, snapshots: dict) -> list[V3Signal]:
+        """Strategies that read both coins, given snapshots that end on the same closed M15 candle."""
+        engine = self.lab5.new_engine if self.lab5 is not None else None
+        if engine is None:
+            return []
+        return engine.calculate_cross({sym: snap.candles for sym, snap in snapshots.items()})
+
     def preview(self, snapshot) -> list[V3Signal]:
         """Read-only signal check of a stored bar after historical backfill.
 

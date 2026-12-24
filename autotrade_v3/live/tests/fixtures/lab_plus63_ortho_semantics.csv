@@ -1,0 +1,3 @@
+symbol,combo_id,display_id,source_group,timeframe,guard_mode,exit_mode,tp_mode,tp_pct,sl_pct,rr_ratio,sl_buffer_atr,min_sl_pct,max_sl_pct,be_trigger_ratio,be_offset_pct,max_bars_held,filter_name,changed_from_plus49
+BTC-USDT,63002,O8_BTC_H6_176,NEW_ORTHO,H6,M0,ORTHO_FIXED_RR,KEEP_RR,,,2.0,,0.008,0.035,,,,NONE,True
+ETH-USDT,63001,O2_ETH_H4_44,NEW_ORTHO,H4,M0,ORTHO_FIXED_RR,KEEP_RR,,,1.8,,0.008,0.035,,,,NONE,True

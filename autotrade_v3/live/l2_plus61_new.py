@@ -1,11 +1,16 @@
-"""Live L2 for the new PLUS61 strategies (lab ``research/v3_plus49_opt_and_new_lab``, commit 330602e).
+"""Live L2 for the new PLUS61 strategies (lab ``research/v3_plus49_opt_and_new_lab``, commit 330602e)
+and the two PLUS63 ones (lab ``research/v3_plus61_orthogonal_lab``).
 
 Entry rules are the lab's frozen variants, computed from closed M15 candles resampled to H1..H6. Every
 number comes from the registry ``entry`` block. TP/SL are sized per signal: SL = ATR or pullback distance
 clamped to [min_sl_pct, max_sl_pct], TP = rr_ratio x SL, both as a fraction of the fill price.
 
 Families: N2 failed sweep of a swing high/low, N3 breakout after a volatility squeeze, N4 pullback in an H4 trend, N5 narrow-range breakout,
-N6 band rejection in a ranging market, N7 impulse then shallow pullback, N8 range breakout.
+N6 band rejection in a ranging market, N7 impulse then shallow pullback, N8 range breakout, O8 new extreme
+not confirmed by RSI, O2 spike with a rejection wick that the other coin did not follow.
+
+O2 is the only family that reads a second coin (``entry["peer"]``). It runs through ``calculate_cross`` once
+both coins have the same closed candle, so no other strategy ever waits for it.
 """
 from __future__ import annotations
 
@@ -206,19 +211,50 @@ def _n8_range_breakout(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
     return _atr_rule(df, p, buy, sell)
 
 
+def _o8_unconfirmed_extreme(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
+    high, low, open_, close, n = df["high"], df["low"], df["open"], df["close"], int(p["lookback"])
+    rsi = _rsi(close, 14)
+    before, rsi_before = df.shift(1).rolling(n, min_periods=n), rsi.shift(1).rolling(n, min_periods=n)
+    buy = ((low <= before["low"].min()) & (rsi > rsi_before.min() + p["margin"]) & (close > open_)
+           & ((close - low) / _range(df) >= 0.55))
+    sell = ((high >= before["high"].max()) & (rsi < rsi_before.max() - p["margin"]) & (close < open_)
+            & ((high - close) / _range(df) >= 0.55))
+    return _atr_rule(df, p, buy, sell)
+
+
+def _o2_unfollowed_spike(df: pd.DataFrame, p: dict, peer: pd.DataFrame) -> Rule:
+    """``df`` and ``peer`` hold the same bars of the two coins."""
+    high, low, open_, close, atr, rng = df["high"], df["low"], df["open"], df["close"], _atr(df), _range(df)
+    peer_move = peer["close"] - peer["open"]
+    sell = (((high - open_) / atr >= p["imp_th"]) & ((high - np.maximum(open_, close)) / rng >= p["wick_min"])
+            & (peer_move <= 0.0))
+    buy = (((open_ - low) / atr >= p["imp_th"]) & ((np.minimum(open_, close) - low) / rng >= p["wick_min"])
+           & (peer_move >= 0.0))
+    return _atr_rule(df, p, buy, sell)
+
+
 FAMILIES: dict[str, Callable[[pd.DataFrame, dict, pd.DataFrame], Rule]] = {
     "N2": _n2_sweep, "N3": _n3_squeeze, "N4": _n4_pullback, "N5": _n5_narrow_range,
     "N6": _n6_band_rejection, "N7": _n7_impulse, "N8": _n8_range_breakout,
+    "O8": _o8_unconfirmed_extreme, "O2": _o2_unfollowed_spike,
 }
 
 
-def generate_new_signals(spec: ComboSpec, m15: pd.DataFrame, bars: pd.DataFrame | None = None) -> list[NewSignal]:
-    """All signals of one combo on closed M15 candles, after the lab's cooldown between signals."""
+def generate_new_signals(spec: ComboSpec, m15: pd.DataFrame, bars: pd.DataFrame | None = None,
+                         peer: pd.DataFrame | None = None) -> list[NewSignal]:
+    """All signals of one combo on closed M15 candles, after the lab's cooldown between signals.
+
+    ``peer``: M15 candles of the other coin, only for a combo with ``entry["peer"]``."""
     p = spec.entry
     df = resample_m15_closed(m15, spec.native_timeframe) if bars is None else bars
+    other = m15
+    if p.get("peer"):
+        other = resample_m15_closed(peer, spec.native_timeframe)
+        common = df.index.intersection(other.index)
+        df, other = df.loc[common], other.loc[common]
     if len(df) < 60:
         return []
-    rule = FAMILIES[p["family"]](df, p, m15)
+    rule = FAMILIES[p["family"]](df, p, other)
     buy, sell = rule.buy.to_numpy(dtype=bool), rule.sell.to_numpy(dtype=bool)
     # BTC N7/N8 keep the TP of the lab's original, wider SL cap.
     tp_cap = float(p.get("tp_basis_max_sl_pct", spec.max_sl_pct))
@@ -246,13 +282,28 @@ class Plus61NewEngine:
         self.registry_version = registry_version
         self.specs = {(c.symbol, int(c.combo_id)): c for c in specs}
         bad = [c.key for c in specs if c.signal_variant != VARIANT or c.entry.get("family") not in FAMILIES
-               or not (c.min_sl_pct and c.max_sl_pct and c.rr_ratio)]
+               or not (c.min_sl_pct and c.max_sl_pct and c.rr_ratio)
+               or (c.entry["family"] == "O2") != bool(c.entry.get("peer"))]
         if bad or len(self.specs) != len(specs):
             raise ValueError(f"{registry_version}: invalid {VARIANT} combos {bad}")
         self.gate = TimeframeCloseGate()
 
     def calculate(self, symbol: str, frame: pd.DataFrame, *, use_gate: bool = True) -> list[V3Signal]:
-        specs = [c for (sym, _), c in sorted(self.specs.items()) if sym == symbol]
+        """Strategies that read only this coin; the ones with a peer run through ``calculate_cross``."""
+        specs = [c for (sym, _), c in sorted(self.specs.items()) if sym == symbol and not c.entry.get("peer")]
+        return self._run(specs, symbol, frame, use_gate=use_gate)
+
+    def calculate_cross(self, frames: dict[str, pd.DataFrame], *, use_gate: bool = True) -> list[V3Signal]:
+        """Strategies that read both coins. Emits only when both frames end on the same closed candle."""
+        out: list[V3Signal] = []
+        for (symbol, _), spec in sorted(self.specs.items()):
+            peer = frames.get(spec.entry.get("peer"))
+            if peer is not None and not peer.empty:
+                out += self._run([spec], symbol, frames.get(symbol), peer=peer, use_gate=use_gate)
+        return out
+
+    def _run(self, specs: list[ComboSpec], symbol: str, frame: pd.DataFrame | None, *,
+             peer: pd.DataFrame | None = None, use_gate: bool = True) -> list[V3Signal]:
         if not specs or frame is None or frame.empty:
             return []
         close_ms = int(_extract_open_ms(frame).max()) + M15_MS - 1
@@ -269,7 +320,7 @@ class Plus61NewEngine:
             m15, bars = cache[key]
             if latest_closed_htf_close_ms(bars, tf) != close_ms:
                 continue  # the closing bar misses an M15 candle
-            signals = generate_new_signals(spec, m15, bars)
+            signals = generate_new_signals(spec, m15, bars, peer)
             if not signals or signals[-1].close_ms != close_ms:
                 continue
             if use_gate and not self.gate.try_acquire(symbol, tf, close_ms, close_ms, scope=spec.token):
