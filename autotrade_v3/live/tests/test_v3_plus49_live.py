@@ -42,7 +42,7 @@ def _signal(side: str = "BUY", close_time: int = 1, *, sl: float = 95.0) -> V3Si
 
 
 def test_plus49_registry_composes_unchanged_parent_and_six_m0() -> None:
-    assert DEFAULT_REGISTRY == REGISTRY_PLUS49_GUARD17
+    assert DEFAULT_REGISTRY == "V3_LIVE_49_PLUS49_GUARD17_V2"  # PR 2a: V2 default, V1 kept for rollback
     parent = load_registry(REGISTRY_PLUS43_GUARD17)
     plus49 = load_registry(REGISTRY_PLUS49_GUARD17)
     assert len(parent.combos) == 43
