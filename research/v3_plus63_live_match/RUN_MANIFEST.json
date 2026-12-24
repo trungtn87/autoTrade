@@ -1,0 +1,155 @@
+{
+  "version": "PLUS63_LIVE_MATCH_V1",
+  "portfolio": "PLUS63_LIVE_MATCH_V1",
+  "status": "LOCAL_OFFICIAL_BENCHMARK",
+  "supersedes": "PLUS63_OPT_V1",
+  "base_no_veto_version": "PLUS63_LIVE_FORM",
+  "base_no_veto_commit": "163513d",
+  "owner_decision_date": "2026-12-24",
+  "live_reference": "main@6075e4b",
+  "entry_veto_source": "main@6075e4b:autotrade_v3/execution_guard/entry_veto.py",
+  "entry_veto_sha256": "b886ce1fabbde84215a6409d5713d422df398127d87ded7399c3bd2c62bbdb7c",
+  "entry_veto_runs_before_guard": true,
+  "be_enabled": false,
+  "time_stop_enabled": false,
+  "filter_kept": [
+    "ETH-USDT/7: NO_H4_ATR_Q90"
+  ],
+  "entry_veto_counts": {
+    "NONE": 56,
+    "D6": 6,
+    "NO_SUN": 1
+  },
+  "d6_strategy_keys": [
+    "BTC-USDT/104",
+    "ETH-USDT/31007",
+    "ETH-USDT/31008",
+    "ETH-USDT/31009",
+    "ETH-USDT/31022",
+    "ETH-USDT/31030"
+  ],
+  "no_sun_strategy_keys": [
+    "ETH-USDT/1"
+  ],
+  "peer_unavailable_count": 0,
+  "candidate_veto_stats": {
+    "BTC-USDT/104": {
+      "rule": "D6",
+      "candidates": 89,
+      "blocked_signals": 12,
+      "blocked_would_fill": 12,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 77
+    },
+    "ETH-USDT/1": {
+      "rule": "NO_SUN",
+      "candidates": 358,
+      "blocked_signals": 64,
+      "blocked_would_fill": 64,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 294
+    },
+    "ETH-USDT/31007": {
+      "rule": "D6",
+      "candidates": 105,
+      "blocked_signals": 9,
+      "blocked_would_fill": 9,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 96
+    },
+    "ETH-USDT/31008": {
+      "rule": "D6",
+      "candidates": 248,
+      "blocked_signals": 16,
+      "blocked_would_fill": 16,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 232
+    },
+    "ETH-USDT/31009": {
+      "rule": "D6",
+      "candidates": 188,
+      "blocked_signals": 13,
+      "blocked_would_fill": 13,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 175
+    },
+    "ETH-USDT/31022": {
+      "rule": "D6",
+      "candidates": 33,
+      "blocked_signals": 6,
+      "blocked_would_fill": 6,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 27
+    },
+    "ETH-USDT/31030": {
+      "rule": "D6",
+      "candidates": 43,
+      "blocked_signals": 6,
+      "blocked_would_fill": 6,
+      "blocked_guard_unfilled": 0,
+      "peer_unavailable": 0,
+      "passed_to_guard": 37
+    }
+  },
+  "parity_gates": {
+    "all_profiles_periods_vs_all7_tol_1e3": "PASS",
+    "stress_milestones_match": "PASS",
+    "stress_dropped_exact_126_in_7_strategies": "PASS",
+    "remaining_56_exact_trade_for_trade": "PASS",
+    "zero_be_and_time_stop": "PASS"
+  },
+  "strategy_count": 63,
+  "symbol_counts": {
+    "BTC-USDT": 27,
+    "ETH-USDT": 36
+  },
+  "source_group_counts": {
+    "ICT6": 6,
+    "NEW_INTRADAY": 4,
+    "NEW_ORTHO": 2,
+    "NEW_SWING": 8,
+    "PRUNE23": 23,
+    "TV20": 20
+  },
+  "guard_counts": {
+    "M0": 36,
+    "M1": 5,
+    "M2": 10,
+    "M3": 12
+  },
+  "initial_equity_usd": 1000.0,
+  "notional_per_trade_usd": 100.0,
+  "registry_sha256": "7398d1f5b03b26cd091b644d16a195e4ce5500b45b50dddb40a41f9e1cb1745a",
+  "output_files": {
+    "TRADE_LEDGER_PLUS63_LIVE_MATCH.parquet": {
+      "sha256": "6402ef8a873650706d4f377a1d4fefb97f45bf20afe301d5d3ad0606a4119958"
+    },
+    "REGISTRY_63_LIVE_MATCH.csv": {
+      "sha256": "7398d1f5b03b26cd091b644d16a195e4ce5500b45b50dddb40a41f9e1cb1745a"
+    },
+    "combo_semantics.csv": {
+      "sha256": "1d2a8ebe2d495dd8f848bf750694e2515a37a162ee9ac0ecf9abd105e878c7ad"
+    },
+    "BLOCKED_SIGNALS.csv": {
+      "sha256": "ee3aba0d23004b9d0bd6e826ea75aae584755b8bb3767c8bc9017caec249cd79"
+    },
+    "PORTFOLIO_SUMMARY.csv": {
+      "sha256": "b46b18d5e00e422863652c67656be47866ca83487be55d8c680b348912b912da"
+    },
+    "COMPARISON_PORTFOLIOS.csv": {
+      "sha256": "f0b6b475e7a046190333d1654454c629a8dce0d12738c3244b1d33471e73417f"
+    },
+    "PER_STRATEGY.csv": {
+      "sha256": "ef98abf0d7e4879b2c0bf333982c25312f9766c6b35000be60bb34901ee4cfac"
+    },
+    "MONTHLY_SUMMARY.csv": {
+      "sha256": "49f77ddda4d7973fac664a99e93c4ef31d6ba3ce38b396c86f8c05ad7960fb59"
+    }
+  }
+}
