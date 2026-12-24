@@ -10,6 +10,7 @@ GuardMode = Literal["M0", "M1", "M2", "M3"]
 
 GUARD17_VERSION = "PLUS43_GUARD17_V1"
 GUARD17_V2_VERSION = "PLUS43_GUARD17_V2"
+GUARD17_V3_VERSION = "PLUS43_GUARD17_V3"
 LIVE_REGISTRY_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
 SIDE_POLICY = "BOTH"
 
@@ -17,6 +18,8 @@ SIDE_POLICY = "BOTH"
 def guard_version_for_registry(registry_version: str | None) -> str:
     """Guard contract version logged with orders for the active live registry (``NAME@x.y.z``)."""
     name = str(registry_version or "").split("@", 1)[0]
+    if name.startswith("V3_LIVE_61_PLUS61_"):
+        return GUARD17_V3_VERSION
     return GUARD17_V2_VERSION if name.endswith("_GUARD17_V2") or "_PLUS61_" in name else GUARD17_VERSION
 
 
@@ -118,6 +121,9 @@ GUARD17_V2_MODES: dict[str, GuardMode] = {
     "ETH-USDT/31023": "M1",   # TV23 (H12 -> explicit H8 fallback)
     "ETH-USDT/31024": "M1",   # TV24 (H12 -> explicit H8 fallback)
 }
+
+# PLUS61 complete: V2 with TV07 M1->M0, as in the lab.
+GUARD17_V3_MODES: dict[str, GuardMode] = {k: m for k, m in GUARD17_V2_MODES.items() if k != "ETH-USDT/31007"}
 
 
 def canonical_strategy_key(symbol: str, combo_id: int) -> str:

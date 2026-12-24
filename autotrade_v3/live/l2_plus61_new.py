@@ -4,7 +4,7 @@ Entry rules are the lab's frozen variants, computed from closed M15 candles resa
 number comes from the registry ``entry`` block. TP/SL are sized per signal: SL = ATR or pullback distance
 clamped to [min_sl_pct, max_sl_pct], TP = rr_ratio x SL, both as a fraction of the fill price.
 
-Families: N2 failed sweep of a swing high/low, N4 pullback in an H4 trend, N5 narrow-range breakout,
+Families: N2 failed sweep of a swing high/low, N3 breakout after a volatility squeeze, N4 pullback in an H4 trend, N5 narrow-range breakout,
 N6 band rejection in a ranging market, N7 impulse then shallow pullback, N8 range breakout.
 """
 from __future__ import annotations
@@ -91,6 +91,17 @@ def _n2_sweep(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
     buy = ok & (low < bottom - pierce) & (close > bottom) & ((np.minimum(open_, close) - low) / rng >= p["wick_min"])
     sell = ok & (high > top + pierce) & (close < top) & ((high - np.maximum(open_, close)) / rng >= p["wick_min"])
     return _atr_rule(df, p, buy, sell)
+
+
+def _n3_squeeze(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
+    open_, close, n, squeezed = df["open"], df["close"], int(p["bb_len"]), int(p["min_squeeze_bars"])
+    mid, std = close.rolling(n, min_periods=n).mean(), close.rolling(n, min_periods=n).std(ddof=0)
+    up, dn = mid + p["bb_mult"] * std, mid - p["bb_mult"] * std
+    centre, width = _ema(close, n), p["kc_mult"] * _atr(df, n)
+    inside = ((up < centre + width) & (dn > centre - width)).astype(float)
+    ok = ((inside.shift(1).rolling(squeezed, min_periods=squeezed).sum() >= squeezed)
+          & (_body(df) >= p["body_min"]) & (_rvol(df) >= p["rvol_min"]))
+    return _atr_rule(df, p, ok & (close > up) & (close > open_), ok & (close < dn) & (close < open_))
 
 
 def _n4_pullback(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
@@ -196,7 +207,7 @@ def _n8_range_breakout(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
 
 
 FAMILIES: dict[str, Callable[[pd.DataFrame, dict, pd.DataFrame], Rule]] = {
-    "N2": _n2_sweep, "N4": _n4_pullback, "N5": _n5_narrow_range,
+    "N2": _n2_sweep, "N3": _n3_squeeze, "N4": _n4_pullback, "N5": _n5_narrow_range,
     "N6": _n6_band_rejection, "N7": _n7_impulse, "N8": _n8_range_breakout,
 }
 

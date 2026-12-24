@@ -131,7 +131,8 @@ def test_guard_version_and_dashboard_counts_follow_the_registry(monkeypatch) -> 
 
     monkeypatch.delenv("V3_STRATEGY_REGISTRY", raising=False)
     version = load_registry(V3Settings().strategy_registry).version
-    assert guard_version_for_registry(version) == "PLUS43_GUARD17_V2"
+    assert guard_version_for_registry(version) == "PLUS43_GUARD17_V3"
+    assert guard_version_for_registry("V3_LIVE_58_PLUS61_STEP2_V1@1.0.0") == "PLUS43_GUARD17_V2"
     assert guard_version_for_registry("V3_LIVE_49_PLUS49_GUARD17_V1@1.0.0") == "PLUS43_GUARD17_V1"
     assert guard_version_for_registry(None) == "PLUS43_GUARD17_V1"
 
@@ -139,4 +140,4 @@ def test_guard_version_and_dashboard_counts_follow_the_registry(monkeypatch) -> 
 
     payload = build_payload(orders=[], results=[], finances={}, signals=[], errors=[], candle_last_close={},
                             now_ms=0, days=30, public=False)
-    assert payload["execution_guard"]["strategy_counts"] == {"M3": 11, "M2": 9, "M1": 5}
+    assert payload["execution_guard"]["strategy_counts"] == {"M3": 12, "M2": 10, "M1": 5}
