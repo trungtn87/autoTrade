@@ -97,7 +97,7 @@ def test_tv21_catalog_complete_and_live_registry_stays_prune23_only() -> None:
     # Active default is PLUS61 (43 + six direct-M15 ICT + twelve new combos),
     # while V3_LIVE_23_LAB_11_V1 remains strictly the 23 PRUNE23 combos for rollback.
     live_reg = load_registry()
-    assert len(live_reg.combos) == 62
+    assert len(live_reg.combos) == 63
     assert len([c for c in live_reg.combos if c.token.startswith("TV")]) == 20
     assert len([c for c in live_reg.combos if c.signal_variant == "PLUS49_ICT"]) == 6
     rollback_reg = load_registry("V3_LIVE_23_LAB_11_V1")

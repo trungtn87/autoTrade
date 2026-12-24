@@ -1,7 +1,7 @@
 """L2 strategy registry: which combo-symbols the live engine may trade, and how.
 
 Supported registries:
-- ``V3_LIVE_62_PLUS62_OPT_V1`` (default): the 61 PLUS61 strategies plus O2 ETH H4.
+- ``V3_LIVE_63_PLUS63_OPT_V1`` (default): the 61 PLUS61 strategies plus O2 ETH H4 and O8 BTC H6.
 - ``V3_LIVE_49_PLUS49_GUARD17_V1``: unchanged PLUS43/GUARD17 plus six frozen direct-M15 ICT strategies.
 - ``V3_LIVE_44_PLUS43_V2_1_TP_V1``: PLUS44 + TV28 D1->H8 + TP-only on 7 TV21 combos (lab 5d7231f).
 - ``V3_LIVE_44_PLUS44_V1``: 23 PRUNE23 combos
@@ -31,10 +31,10 @@ REGISTRY_PLUS49_GUARD17_V2 = "V3_LIVE_49_PLUS49_GUARD17_V2"
 REGISTRY_PLUS61_STEP1 = "V3_LIVE_49_PLUS61_STEP1_V1"
 REGISTRY_PLUS61_STEP2 = "V3_LIVE_58_PLUS61_STEP2_V1"
 REGISTRY_PLUS61_FINAL = "V3_LIVE_61_PLUS61_OPT_V1"
-REGISTRY_PLUS62 = "V3_LIVE_62_PLUS62_OPT_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS62
+REGISTRY_PLUS63 = "V3_LIVE_63_PLUS63_OPT_V1"
+DEFAULT_REGISTRY = REGISTRY_PLUS63
 KNOWN_REGISTRIES = (
-    REGISTRY_PLUS62,
+    REGISTRY_PLUS63,
     REGISTRY_PLUS61_FINAL,
     REGISTRY_PLUS61_STEP2,
     REGISTRY_PLUS61_STEP1,
@@ -100,6 +100,7 @@ def case_name(combo: int) -> str:
         61011: "ETH_N7_H4",
         61012: "BTC_N8_H6",
         63001: "O2_ETH_H4_44",
+        63002: "O8_BTC_H6_176",
     }
     if combo in plus61_names:
         return plus61_names[combo]
@@ -468,7 +469,7 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        if v in (REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2, REGISTRY_PLUS61_FINAL, REGISTRY_PLUS62):
+        if v in (REGISTRY_PLUS61_STEP1, REGISTRY_PLUS61_STEP2, REGISTRY_PLUS61_FINAL, REGISTRY_PLUS63):
             _CACHE[v] = _load_overlay(v)
         elif v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
             _CACHE[v] = _load_plus49(v)

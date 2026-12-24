@@ -33,7 +33,7 @@ EXPECTED = {
 
 def test_default_is_guard17_and_v2_1_has_43_combos_for_rollback() -> None:
     _CACHE.clear()
-    assert DEFAULT_REGISTRY == "V3_LIVE_62_PLUS62_OPT_V1"
+    assert DEFAULT_REGISTRY == "V3_LIVE_63_PLUS63_OPT_V1"
     reg = load_registry(REGISTRY_PLUS43_V2_1)
     assert len(reg.combos) == 43
     assert len([c for c in reg.combos if c.signal_variant == "LAB_10"]) == 23

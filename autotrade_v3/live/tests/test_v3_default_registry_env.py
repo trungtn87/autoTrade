@@ -11,7 +11,7 @@ from autotrade_v3.live.config import V3Settings
 from autotrade_v3.live.strategy_registry import (
     REGISTRY_PLUS49_GUARD17,
     REGISTRY_PLUS49_GUARD17_V2,
-    REGISTRY_PLUS62,
+    REGISTRY_PLUS63,
     load_registry,
 )
 
@@ -24,14 +24,14 @@ def empty_env(monkeypatch):
     return monkeypatch
 
 
-def test_settings_default_registry_is_plus62_from_empty_env(empty_env) -> None:
-    assert V3Settings().strategy_registry == REGISTRY_PLUS62
+def test_settings_default_registry_is_plus63_from_empty_env(empty_env) -> None:
+    assert V3Settings().strategy_registry == REGISTRY_PLUS63
 
 
 def test_live_path_uses_the_plus61_guard_modes(empty_env) -> None:
     reg = load_registry(V3Settings().strategy_registry)  # same path as app.py -> L2Strategy
-    assert reg.version.startswith(REGISTRY_PLUS62)
-    assert len(reg.combos) == 62
+    assert reg.version.startswith(REGISTRY_PLUS63)
+    assert len(reg.combos) == 63
     by_key = {c.key: c for c in reg.combos}
     for key in ("BTC-USDT/2", "ETH-USDT/6", "ETH-USDT/31017", "ETH-USDT/31007"):
         assert by_key[key].guard_mode == GUARD17_V3_MODES.get(key, "M0"), key
@@ -59,14 +59,14 @@ def test_pr1_tpsl_present_in_default_registry(empty_env) -> None:
 
 
 def test_default_matches_the_lab_on_every_entry_field(empty_env) -> None:
-    """All 62. Breakeven and time-stop are left out on purpose: the owner does not want open orders edited."""
+    """All 63. Breakeven and time-stop are left out on purpose: the owner does not want open orders edited."""
     def num(v):
         return float(v) if v not in ("", None) else None
 
-    rows = {(r["symbol"], int(r["combo_id"])): r for path in (LAB_CSV, LAB_CSV.with_name("lab_plus62_o2_semantics.csv"))
+    rows = {(r["symbol"], int(r["combo_id"])): r for path in (LAB_CSV, LAB_CSV.with_name("lab_plus63_ortho_semantics.csv"))
             for r in csv.DictReader(path.open(encoding="utf-8"))}
     reg = load_registry(V3Settings().strategy_registry)
-    assert {(c.symbol, c.combo_id) for c in reg.combos} == set(rows) and len(rows) == 62
+    assert {(c.symbol, c.combo_id) for c in reg.combos} == set(rows) and len(rows) == 63
     for c in reg.combos:
         r = rows[(c.symbol, c.combo_id)]
         assert (c.guard_mode, c.entry_filter or "NONE") == (r["guard_mode"], r["filter_name"]), c.key

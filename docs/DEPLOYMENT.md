@@ -109,11 +109,11 @@ or rollback.
 
 ## Required cutover checks
 
-### PLUS62: one more strategy (2026-12-24)
+### PLUS63: two more strategies (2026-12-24)
 
-`V3_LIVE_62_PLUS62_OPT_V1` is the production default: `V3_LIVE_61_PLUS61_OPT_V1`
-unchanged, plus O2 ETH H4 (lab `research/v3_plus61_orthogonal_lab`), guard M0, TP/SL
-set once at entry. O8 BTC H6, also in the local PLUS63, was left out by the owner.
+`V3_LIVE_63_PLUS63_OPT_V1` is the production default: `V3_LIVE_61_PLUS61_OPT_V1`
+unchanged, plus O2 ETH H4 and O8 BTC H6 (lab `research/v3_plus61_orthogonal_lab`),
+guard M0, TP/SL set once at entry.
 
 O2 ETH reads BTC candles too. It is evaluated when the second of the two coins closes
 the same M15 candle, so no other strategy waits for it. Its order can therefore go out

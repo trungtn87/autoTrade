@@ -1,13 +1,13 @@
 """Live L2 for the new PLUS61 strategies (lab ``research/v3_plus49_opt_and_new_lab``, commit 330602e)
-and O2 of PLUS63 (lab ``research/v3_plus61_orthogonal_lab``).
+and the two PLUS63 ones (lab ``research/v3_plus61_orthogonal_lab``).
 
 Entry rules are the lab's frozen variants, computed from closed M15 candles resampled to H1..H6. Every
 number comes from the registry ``entry`` block. TP/SL are sized per signal: SL = ATR or pullback distance
 clamped to [min_sl_pct, max_sl_pct], TP = rr_ratio x SL, both as a fraction of the fill price.
 
 Families: N2 failed sweep of a swing high/low, N3 breakout after a volatility squeeze, N4 pullback in an H4 trend, N5 narrow-range breakout,
-N6 band rejection in a ranging market, N7 impulse then shallow pullback, N8 range breakout,
-O2 spike with a rejection wick that the other coin did not follow.
+N6 band rejection in a ranging market, N7 impulse then shallow pullback, N8 range breakout, O8 new extreme
+not confirmed by RSI, O2 spike with a rejection wick that the other coin did not follow.
 
 O2 is the only family that reads a second coin (``entry["peer"]``). It runs through ``calculate_cross`` once
 both coins have the same closed candle, so no other strategy ever waits for it.
@@ -211,6 +211,17 @@ def _n8_range_breakout(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
     return _atr_rule(df, p, buy, sell)
 
 
+def _o8_unconfirmed_extreme(df: pd.DataFrame, p: dict, m15: pd.DataFrame) -> Rule:
+    high, low, open_, close, n = df["high"], df["low"], df["open"], df["close"], int(p["lookback"])
+    rsi = _rsi(close, 14)
+    before, rsi_before = df.shift(1).rolling(n, min_periods=n), rsi.shift(1).rolling(n, min_periods=n)
+    buy = ((low <= before["low"].min()) & (rsi > rsi_before.min() + p["margin"]) & (close > open_)
+           & ((close - low) / _range(df) >= 0.55))
+    sell = ((high >= before["high"].max()) & (rsi < rsi_before.max() - p["margin"]) & (close < open_)
+            & ((high - close) / _range(df) >= 0.55))
+    return _atr_rule(df, p, buy, sell)
+
+
 def _o2_unfollowed_spike(df: pd.DataFrame, p: dict, peer: pd.DataFrame) -> Rule:
     """``df`` and ``peer`` hold the same bars of the two coins."""
     high, low, open_, close, atr, rng = df["high"], df["low"], df["open"], df["close"], _atr(df), _range(df)
@@ -225,7 +236,7 @@ def _o2_unfollowed_spike(df: pd.DataFrame, p: dict, peer: pd.DataFrame) -> Rule:
 FAMILIES: dict[str, Callable[[pd.DataFrame, dict, pd.DataFrame], Rule]] = {
     "N2": _n2_sweep, "N3": _n3_squeeze, "N4": _n4_pullback, "N5": _n5_narrow_range,
     "N6": _n6_band_rejection, "N7": _n7_impulse, "N8": _n8_range_breakout,
-    "O2": _o2_unfollowed_spike,
+    "O8": _o8_unconfirmed_extreme, "O2": _o2_unfollowed_spike,
 }
 
 
