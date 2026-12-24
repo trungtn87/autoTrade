@@ -25,9 +25,13 @@ REGISTRY_PLUS44_44 = "V3_LIVE_44_PLUS44_V1"
 REGISTRY_PLUS43_V2_1 = "V3_LIVE_44_PLUS43_V2_1_TP_V1"
 REGISTRY_PLUS43_GUARD17 = "V3_LIVE_44_PLUS43_GUARD17_V1"
 REGISTRY_PLUS49_GUARD17 = "V3_LIVE_49_PLUS49_GUARD17_V1"
-DEFAULT_REGISTRY = REGISTRY_PLUS49_GUARD17
+REGISTRY_PLUS43_GUARD17_V2 = "V3_LIVE_44_PLUS43_GUARD17_V2"
+REGISTRY_PLUS49_GUARD17_V2 = "V3_LIVE_49_PLUS49_GUARD17_V2"
+DEFAULT_REGISTRY = REGISTRY_PLUS49_GUARD17_V2
 KNOWN_REGISTRIES = (
+    REGISTRY_PLUS49_GUARD17_V2,
     REGISTRY_PLUS49_GUARD17,
+    REGISTRY_PLUS43_GUARD17_V2,
     REGISTRY_PLUS43_GUARD17,
     REGISTRY_PLUS43_V2_1,
     REGISTRY_PLUS44_44,
@@ -214,7 +218,7 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
     """43 combo-symbols (23 PRUNE23 + 20 TV21): PLUS44, PLUS43_V2_1_TP, or PLUS43_GUARD17."""
     from .l2_tv21 import TV21_CONFIG_MAP, TV21_CONFIG_MAP_V2_1
 
-    use_v21_tv = name in (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17)
+    use_v21_tv = name in (REGISTRY_PLUS43_V2_1, REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS43_GUARD17_V2)
     cfg_map = TV21_CONFIG_MAP_V2_1 if use_v21_tv else TV21_CONFIG_MAP
     raw = json.loads((_DIR / f"{name}.json").read_text(encoding="utf-8"))
     if raw["registry_version"] != name:
@@ -282,8 +286,10 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
     if len(combos) != 43 or len({(c.symbol, c.combo_id) for c in combos}) != 43:
         raise ValueError(f"{name} phải có đúng 43 combo-symbol duy nhất")
     guard_hash = str(raw["guard_registry_hash"]) if raw.get("guard_registry_hash") else None
-    if name == REGISTRY_PLUS43_GUARD17:
+    if name in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS43_GUARD17_V2):
         from autotrade_v3.execution_guard import build_guard17_entries, compute_guard17_registry_hash
+        from autotrade_v3.execution_guard.config import GUARD17_V2_VERSION, GUARD17_VERSION
+        gver = GUARD17_V2_VERSION if name == REGISTRY_PLUS43_GUARD17_V2 else GUARD17_VERSION
 
         g_entries = build_guard17_entries(
             [
@@ -297,9 +303,10 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
                     "sl_pct": sp.sl_pct,
                 }
                 for sp in combos
-            ]
+            ],
+            version=gver,
         )
-        computed = compute_guard17_registry_hash(g_entries)
+        computed = compute_guard17_registry_hash(g_entries, version=gver)
         if guard_hash and guard_hash != computed:
             raise ValueError(f"{name}: guard_registry_hash mismatch {guard_hash} != {computed}")
         guard_hash = computed
@@ -315,15 +322,16 @@ def _load_plus44_44(name: str = REGISTRY_PLUS44_44) -> StrategyRegistry:
     )
 
 
-def _load_plus49() -> StrategyRegistry:
-    """Compose the frozen six ICT strategies onto the unchanged PLUS43/GUARD17 registry."""
-    raw = json.loads((_DIR / f"{REGISTRY_PLUS49_GUARD17}.json").read_text(encoding="utf-8"))
-    if raw.get("registry_version") != REGISTRY_PLUS49_GUARD17:
+def _load_plus49(name: str = REGISTRY_PLUS49_GUARD17) -> StrategyRegistry:
+    """Compose the frozen six ICT strategies onto the PLUS43/GUARD17 registry (V1 or V2 parent)."""
+    parent_name = REGISTRY_PLUS43_GUARD17_V2 if name == REGISTRY_PLUS49_GUARD17_V2 else REGISTRY_PLUS43_GUARD17
+    raw = json.loads((_DIR / f"{name}.json").read_text(encoding="utf-8"))
+    if raw.get("registry_version") != name:
         raise ValueError(f"registry file declares {raw.get('registry_version')!r}")
-    if raw.get("parent_registry") != REGISTRY_PLUS43_GUARD17:
-        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: parent registry must be {REGISTRY_PLUS43_GUARD17}")
+    if raw.get("parent_registry") != parent_name:
+        raise ValueError(f"{name}: parent registry must be {parent_name}")
 
-    parent = _load_plus44_44(REGISTRY_PLUS43_GUARD17)
+    parent = _load_plus44_44(parent_name)
     additions: list[ComboSpec] = []
     for c in raw.get("additions", []):
         additions.append(
@@ -347,19 +355,19 @@ def _load_plus49() -> StrategyRegistry:
             )
         )
     if len(additions) != 6 or len({(c.symbol, c.combo_id) for c in additions}) != 6:
-        raise ValueError(f"{REGISTRY_PLUS49_GUARD17} must contain exactly six unique additions")
+        raise ValueError(f"{name} must contain exactly six unique additions")
     if any(c.guard_mode != "M0" or c.exit_mode != "STRUCTURE_FIXED_RR" for c in additions):
-        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: six ICT additions must be M0 STRUCTURE_FIXED_RR")
+        raise ValueError(f"{name}: six ICT additions must be M0 STRUCTURE_FIXED_RR")
 
     combos = parent.combos + tuple(additions)
     if len(combos) != 49 or len({(c.symbol, c.combo_id) for c in combos}) != 49:
-        raise ValueError(f"{REGISTRY_PLUS49_GUARD17} must compose exactly 49 unique combo-symbols")
+        raise ValueError(f"{name} must compose exactly 49 unique combo-symbols")
     guard_counts = {mode: sum(c.guard_mode == mode for c in combos) for mode in ("M0", "M1", "M2", "M3")}
     symbol_counts = {symbol: sum(c.symbol == symbol for c in combos) for symbol in ("BTC-USDT", "ETH-USDT")}
     if guard_counts != raw.get("guard_counts") or symbol_counts != raw.get("symbol_counts"):
-        raise ValueError(f"{REGISTRY_PLUS49_GUARD17}: declared counts do not match composed registry")
+        raise ValueError(f"{name}: declared counts do not match composed registry")
     return StrategyRegistry(
-        version=f"{REGISTRY_PLUS49_GUARD17}@1.0.0",
+        version=f"{name}@1.0.0",
         combos=combos,
         new6_signal_mode="direct_closed_m15",
         provenance={"source": "PLUS43_GUARD17 + autotrade_v3.strategy.plus49", "parent_source": raw["parent_source"]},
@@ -375,9 +383,9 @@ def load_registry(version: str | None = None) -> StrategyRegistry:
     if v not in KNOWN_REGISTRIES:
         raise ValueError(f"V3_STRATEGY_REGISTRY không hợp lệ: {version!r} (chỉ nhận {', '.join(KNOWN_REGISTRIES)})")
     if v not in _CACHE:
-        if v == REGISTRY_PLUS49_GUARD17:
-            _CACHE[v] = _load_plus49()
-        elif v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1):
+        if v in (REGISTRY_PLUS49_GUARD17, REGISTRY_PLUS49_GUARD17_V2):
+            _CACHE[v] = _load_plus49(v)
+        elif v in (REGISTRY_PLUS43_GUARD17, REGISTRY_PLUS43_GUARD17_V2, REGISTRY_PLUS44_44, REGISTRY_PLUS43_V2_1):
             _CACHE[v] = _load_plus44_44(v)
         else:
             _CACHE[v] = _load_lab10_23()

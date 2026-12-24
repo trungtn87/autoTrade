@@ -8,7 +8,9 @@ from typing import Iterable
 
 from .config import (
     GUARD17_MODES,
+    GUARD17_V2_MODES,
     GUARD17_VERSION,
+    GUARD17_V2_VERSION,
     SIDE_POLICY,
     GuardMode,
     canonical_strategy_key,
@@ -54,8 +56,9 @@ class Guard17Entry:
         }
 
 
-def build_guard17_entries(raw_combos: Iterable[dict[str, object]]) -> list[Guard17Entry]:
+def build_guard17_entries(raw_combos: Iterable[dict[str, object]], *, version: str = GUARD17_VERSION) -> list[Guard17Entry]:
     """Construct validated GUARD17 entries from canonical combo dictionaries."""
+    modes = GUARD17_V2_MODES if version == GUARD17_V2_VERSION else GUARD17_MODES
     entries: list[Guard17Entry] = []
     for raw in raw_combos:
         sym = str(raw["symbol"]).strip().upper()
@@ -65,7 +68,7 @@ def build_guard17_entries(raw_combos: Iterable[dict[str, object]]) -> list[Guard
         tf = str(raw["timeframe"]).strip()
         src = str(raw.get("source_group") or ("TV20" if 31001 <= cid <= 31099 else "PRUNE23"))
         key = canonical_strategy_key(sym, cid)
-        mode = GUARD17_MODES.get(key, "M0")
+        mode = modes.get(key, "M0")
         tf_spec = get_timeframe_guard_spec(tf)
         entries.append(
             Guard17Entry(
@@ -87,22 +90,23 @@ def build_guard17_entries(raw_combos: Iterable[dict[str, object]]) -> list[Guard
             )
         )
     entries.sort(key=lambda e: (e.symbol, e.combo_id))
-    validate_guard17_registry(entries)
+    validate_guard17_registry(entries, version=version)
     return entries
 
 
-def validate_guard17_registry(entries: list[Guard17Entry]) -> None:
-    """Enforce exact GUARD17 invariants: 43 unique keys, 7 M3, 6 M2, 4 M1, 26 M0."""
+def validate_guard17_registry(entries: list[Guard17Entry], *, version: str = GUARD17_VERSION) -> None:
+    """Enforce exact GUARD17 invariants: 43 unique keys, per-version mode counts."""
+    modes = GUARD17_V2_MODES if version == GUARD17_V2_VERSION else GUARD17_MODES
     if len(entries) != 43:
-        raise ValueError(f"{GUARD17_VERSION} must contain exactly 43 strategies, got {len(entries)}")
+        raise ValueError(f"{version} must contain exactly 43 strategies, got {len(entries)}")
     keys = [e.strategy_key for e in entries]
     if len(set(keys)) != 43:
-        raise ValueError(f"{GUARD17_VERSION} contains duplicate strategy_key entries")
+        raise ValueError(f"{version} contains duplicate strategy_key entries")
     for e in entries:
         expected_key = canonical_strategy_key(e.symbol, e.combo_id)
         if e.strategy_key != expected_key:
             raise ValueError(f"Key mismatch: {e.strategy_key!r} != {expected_key!r}")
-        if e.guard_mode != GUARD17_MODES.get(e.strategy_key, "M0"):
+        if e.guard_mode != modes.get(e.strategy_key, "M0"):
             raise ValueError(f"Mode mismatch for {e.strategy_key}: {e.guard_mode}")
         if e.side_policy != "BOTH":
             raise ValueError(f"Invalid side_policy for {e.strategy_key}: {e.side_policy!r}")
@@ -110,16 +114,16 @@ def validate_guard17_registry(entries: list[Guard17Entry]) -> None:
     counts: dict[str, int] = {"M0": 0, "M1": 0, "M2": 0, "M3": 0}
     for e in entries:
         counts[e.guard_mode] += 1
-    expected_counts = {"M3": 7, "M2": 6, "M1": 4, "M0": 26}
+    expected_counts = {"M3": 9, "M2": 5, "M1": 4, "M0": 25} if version == GUARD17_V2_VERSION else {"M3": 7, "M2": 6, "M1": 4, "M0": 26}
     if counts != expected_counts:
-        raise ValueError(f"{GUARD17_VERSION} mode counts mismatch: {counts} vs {expected_counts}")
+        raise ValueError(f"{version} mode counts mismatch: {counts} vs {expected_counts}")
 
 
-def compute_guard17_registry_hash(entries: list[Guard17Entry]) -> str:
+def compute_guard17_registry_hash(entries: list[Guard17Entry], *, version: str = GUARD17_VERSION) -> str:
     """Deterministic SHA256 hash shared identically across V3 LAB and V3 LIVE."""
-    validate_guard17_registry(entries)
+    validate_guard17_registry(entries, version=version)
     payload = {
-        "version": GUARD17_VERSION,
+        "version": version,
         "side_policy": SIDE_POLICY,
         "entries": [e.to_canonical_dict() for e in sorted(entries, key=lambda x: (x.symbol, x.combo_id))],
     }
