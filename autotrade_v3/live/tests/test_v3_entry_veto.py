@@ -205,7 +205,8 @@ def test_no_sun_ignores_side_and_peer() -> None:
 def test_other_41_combos_are_untouched() -> None:
     reg = load_registry(DEFAULT_REGISTRY)
     covered = D6_STRATEGY_KEYS | NO_SUN_STRATEGY_KEYS
-    assert len(covered) == 8
+    assert len(covered) == 7  # PR 2a: TV17 (ETH-USDT/31017) removed from D6 to match lab
+    assert "ETH-USDT/31017" not in covered
     checked = 0
     for c in reg.combos:
         key = f"{c.symbol}/{int(c.combo_id)}"
@@ -216,7 +217,7 @@ def test_other_41_combos_are_untouched() -> None:
             signal_close_ms=_ms(2026, 1, 4, 12), peer_bars=_peer_frame(last_close=50.0),
         ) is None, key
         checked += 1
-    assert checked == len(reg.combos) - 8
+    assert checked == len(reg.combos) - 7
 
 
 # --------------------------------------------------------------------------- config

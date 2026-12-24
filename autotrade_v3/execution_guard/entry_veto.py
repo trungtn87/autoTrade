@@ -33,7 +33,7 @@ D6_STRATEGY_KEYS: frozenset[str] = frozenset({
     "ETH-USDT/31007",
     "ETH-USDT/31008",
     "ETH-USDT/31009",
-    "ETH-USDT/31017",
+    # ETH-USDT/31017 (TV17) removed in PLUS61 PR 2a: lab 330602e has no D6 veto for TV17.
     "ETH-USDT/31022",
     "ETH-USDT/31030",
 })
