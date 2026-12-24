@@ -262,10 +262,14 @@ def test_registry_43_17_26_invariants_and_l2_signal_spec_unchanged() -> None:
     reg_old = load_registry(REGISTRY_PLUS43_V2_1)
     assert len(reg_g17.combos) == 43
     assert len(reg_old.combos) == 43
-    # Pure L2 signal_spec() across all 43 combos is IDENTICAL (signal generation & TP/SL unchanged)
-    assert sorted((c.signal_spec() for c in reg_g17.combos), key=lambda x: (x["symbol"], x["combo_id"])) == sorted(
-        (c.signal_spec() for c in reg_old.combos), key=lambda x: (x["symbol"], x["combo_id"])
-    )
+    # PLUS61 PR1 (lab 330602e): exactly these 12 combos carry lab-updated TP/SL; every other spec is identical to V2_1.
+    PLUS61_PR1_TPSL_CHANGED = {
+        ("BTC-USDT", 4), ("BTC-USDT", 6), ("BTC-USDT", 7), ("BTC-USDT", 10), ("BTC-USDT", 101), ("BTC-USDT", 31020),
+        ("ETH-USDT", 103), ("ETH-USDT", 104), ("ETH-USDT", 105), ("ETH-USDT", 31009), ("ETH-USDT", 31014), ("ETH-USDT", 31015),
+    }
+    old_by_key = {(c.symbol, c.combo_id): c.signal_spec() for c in reg_old.combos}
+    changed = {(c.symbol, c.combo_id) for c in reg_g17.combos if c.signal_spec() != old_by_key[(c.symbol, c.combo_id)]}
+    assert changed == PLUS61_PR1_TPSL_CHANGED
     guarded = [c for c in reg_g17.combos if c.guard_mode != "M0"]
     m0 = [c for c in reg_g17.combos if c.guard_mode == "M0"]
     assert len(guarded) == 17 and len(m0) == 26
@@ -281,7 +285,7 @@ def test_registry_43_17_26_invariants_and_l2_signal_spec_unchanged() -> None:
     ])
     expected_hash = compute_guard17_registry_hash(entries)
     assert reg_g17.guard_registry_hash == expected_hash
-    assert reg_g17.guard_registry_hash == "0a4707f24944bdeabba0361d6acd530aad5c9a97e74474b63eef49712c917fee"
+    assert reg_g17.guard_registry_hash == "b1066b1b9517422fcd76c116e3d6fcc6d42ede2ea800db4a752d2f3dd748e97a"
     # Canonical key distinguishes BTC-USDT/101 vs ETH-USDT/101 and TV30 vs M0
     assert reg_g17.get("BTC-USDT", 101).guard_mode == "M3"
     assert reg_g17.get("ETH-USDT", 101).guard_mode == "M3"
