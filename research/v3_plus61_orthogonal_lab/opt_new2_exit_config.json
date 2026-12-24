@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "scope": "Exit-management optimization only for O2_ETH_H4_44 & O8_BTC_H6_176 (100% trade retention)",
+    "entry_and_guard_frozen": true,
+    "selection_split": "DEV [2023-11-01, 2025-11-01) & VAL [2025-11-01, 2026-05-01) STRESS ONLY",
+    "hold_transparency_note": "Owner selected top 2 of 4 orthogonal strategies after viewing Round 2 HOLD. Exit optimization runs strictly on m15_dv (< 2026-05-01 UTC) with zero HOLD access.",
+    "be_offset_pct": 0.0012
+  },
+  "strategies": {
+    "BTC-USDT/O8_BTC_H6_176": {
+      "display_id": "O8_BTC_H6_176",
+      "source_group": "NEW_ORTHO",
+      "family": "O8_DONCHIAN_CLV_DIV",
+      "symbol": "BTC-USDT",
+      "timeframe": "H6",
+      "guard_mode": "M0",
+      "base_be_trigger_ratio": null,
+      "base_max_bars_held": null,
+      "sl_max_cap": null,
+      "tp_mode": "KEEP_RR",
+      "be_trigger_ratio": null,
+      "be_offset_pct": 0.0012,
+      "max_bars_held": null,
+      "changed": false,
+      "gate": "UNCHANGED",
+      "sensitivity": {},
+      "dv_stress_before": 72.7758,
+      "dv_stress_after": 72.7758,
+      "dv_m2m_before": 20.2946,
+      "dv_m2m_after": 20.2946,
+      "params": {
+        "cooldown_bars": 4,
+        "lookback": 20,
+        "margin": 3.0,
+        "osc": "rsi14",
+        "rr": 2.0,
+        "sl_atr_mult": 1.5,
+        "timeframe": "H6"
+      },
+      "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+    },
+    "ETH-USDT/O2_ETH_H4_44": {
+      "display_id": "O2_ETH_H4_44",
+      "source_group": "NEW_ORTHO",
+      "family": "O2_CROSS_LEADLAG",
+      "symbol": "ETH-USDT",
+      "timeframe": "H4",
+      "guard_mode": "M0",
+      "base_be_trigger_ratio": null,
+      "base_max_bars_held": null,
+      "sl_max_cap": null,
+      "tp_mode": "KEEP_RR",
+      "be_trigger_ratio": null,
+      "be_offset_pct": 0.0012,
+      "max_bars_held": null,
+      "changed": false,
+      "gate": "UNCHANGED",
+      "sensitivity": {},
+      "dv_stress_before": 53.6564,
+      "dv_stress_after": 53.6564,
+      "dv_m2m_before": 22.7855,
+      "dv_m2m_after": 22.7855,
+      "params": {
+        "cooldown_bars": 4,
+        "imp_th": 1.2,
+        "mode": "fakeout_fade",
+        "rr": 1.8,
+        "sl_atr_mult": 1.5,
+        "timeframe": "H4",
+        "wick_min": 0.3
+      },
+      "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+    }
+  }
+}

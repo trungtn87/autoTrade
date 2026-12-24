@@ -1,0 +1,1939 @@
+{
+  "version": "PLUS63_OPT_V1",
+  "portfolio": "P3_PLUS63_OPT_V1",
+  "status": "LOCAL_OFFICIAL_BENCHMARK",
+  "supersedes": "PLUS61_OPT_V1",
+  "owner_decision_date": "2026-12-24",
+  "selection_transparency_note": "Owner selected the top 2 of 4 orthogonal strategies (O2_ETH_H4_44 & O8_BTC_H6_176) after viewing Round 2 HOLD results (which showed 4-of-4 positive years for both). Exit optimization (opt_new2_exit.py) was executed strictly on m15_dv (< 2026-05-01 UTC) with zero HOLD access.",
+  "strategy_input": "DIRECT_CLOSED_M15",
+  "htf_resampling": "STRICT_CAUSAL_COMPLETE_UTC_BUCKETS_FROM_M15",
+  "execution_input": "M1_LOCAL_BACKTEST_ONLY",
+  "mode": "ALL_SIGNALS_PORTFOLIO",
+  "allow_multiple_per_combo": true,
+  "ambiguity_policy": "CONSERVATIVE",
+  "funding_model": "BINANCE_HISTORICAL_8H_SIGNED",
+  "historical_window": {
+    "start": "2023-11-01",
+    "end_exclusive": "2026-11-01"
+  },
+  "splits": {
+    "DEV": [
+      "2023-11-01",
+      "2025-11-01"
+    ],
+    "VAL": [
+      "2025-11-01",
+      "2026-05-01"
+    ],
+    "HOLD": [
+      "2026-05-01",
+      "2026-11-01"
+    ]
+  },
+  "strategy_count": 63,
+  "symbol_counts": {
+    "BTC-USDT": 27,
+    "ETH-USDT": 36
+  },
+  "source_group_counts": {
+    "ICT6": 6,
+    "NEW_INTRADAY": 4,
+    "NEW_ORTHO": 2,
+    "NEW_SWING": 8,
+    "PRUNE23": 23,
+    "TV20": 20
+  },
+  "guard_counts": {
+    "M0": 36,
+    "M1": 5,
+    "M2": 10,
+    "M3": 12
+  },
+  "tv04_policy": "KEPT_AT_PLUS49_BASELINE_M3",
+  "initial_equity_usd": 1000.0,
+  "notional_per_trade_usd": 100.0,
+  "leverage": {
+    "BTC-USDT": 100.0,
+    "ETH-USDT": 50.0
+  },
+  "embedded_configs": {
+    "prune23_tv20_tv04base": {
+      "BTC-USDT/1": {
+        "display_id": "BTC-USDT/C1",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": 7200,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.00 | BE:0.55 | MH:7200m",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 16.4323,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 39.0537,
+              "1.15x_1.00x": 36.0969,
+              "1.00x_0.85x": 29.3044,
+              "1.00x_1.15x": 38.8375
+            },
+            "n_ge_base": 4,
+            "avg_net": 35.8231,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 64
+        }
+      },
+      "BTC-USDT/10": {
+        "display_id": "BTC-USDT/C10",
+        "source_group": "PRUNE23",
+        "timeframe": "15m",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.00_SLx1.25",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 3.0118,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 4.8716,
+              "1.15x_1.00x": 1.5631,
+              "1.00x_0.85x": 4.6915,
+              "1.00x_1.15x": 6.9865
+            },
+            "n_ge_base": 3,
+            "avg_net": 4.5282,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 10
+        }
+      },
+      "BTC-USDT/101": {
+        "display_id": "BTC-USDT/C11",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.35,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.25",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 138.3996,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 133.8693,
+              "1.15x_1.00x": 230.3307,
+              "1.00x_0.85x": 105.9449,
+              "1.00x_1.15x": 207.2586
+            },
+            "n_ge_base": 4,
+            "avg_net": 169.3509,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 185
+        }
+      },
+      "BTC-USDT/103": {
+        "display_id": "BTC-USDT/C13",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.35,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": 2880,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.15 | BE:0.70 | MH:2880m",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 14.5645,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 26.1249,
+              "1.15x_1.00x": 29.6685,
+              "1.00x_0.85x": 20.5965,
+              "1.00x_1.15x": 37.2039
+            },
+            "n_ge_base": 4,
+            "avg_net": 28.3985,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 49
+        }
+      },
+      "BTC-USDT/104": {
+        "display_id": "BTC-USDT/C14",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.15,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.15_SLx0.85 | BE:0.70",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 4.201,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 17.3521,
+              "1.15x_1.00x": 21.371,
+              "1.00x_0.85x": 21.5344,
+              "1.00x_1.15x": 19.9492
+            },
+            "n_ge_base": 3,
+            "avg_net": 20.0517,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 17
+        }
+      },
+      "BTC-USDT/106": {
+        "display_id": "BTC-USDT/C16",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "BTC-USDT/11": {
+        "display_id": "BTC-USDT/TIER",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 5
+        }
+      },
+      "BTC-USDT/2": {
+        "display_id": "BTC-USDT/C2",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M3",
+        "tp_mult": 1.35,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | GM:M0->M3 | TPx1.35_SLx1.00",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 0.8966,
+          "dv_stress_gain": 6.7338,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 14.8927,
+              "1.15x_1.00x": 13.114,
+              "1.00x_0.85x": 17.9636,
+              "1.00x_1.15x": 18.3688
+            },
+            "n_ge_base": 4,
+            "avg_net": 16.0848,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 24
+        }
+      },
+      "BTC-USDT/31003": {
+        "display_id": "TV03",
+        "source_group": "TV20",
+        "timeframe": "H4",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "BTC-USDT/31004": {
+        "display_id": "TV04",
+        "source_group": "TV20",
+        "timeframe": "H4",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "OWNER_LOCKED_BASELINE_TV04",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0214,
+          "dv_stress_gain": 33.5161,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 65.4201,
+              "1.15x_1.00x": 58.6348,
+              "1.00x_0.85x": 64.2953,
+              "1.00x_1.15x": 82.4202
+            },
+            "n_ge_base": 4,
+            "avg_net": 67.6926,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 44
+        }
+      },
+      "BTC-USDT/31010": {
+        "display_id": "TV10",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.0,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.00_SLx1.15 | BE:0.70",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 5.9284,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 15.3165,
+              "1.15x_1.00x": 20.1637,
+              "1.00x_0.85x": 20.2755,
+              "1.00x_1.15x": 20.1971
+            },
+            "n_ge_base": 3,
+            "avg_net": 18.9882,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 24
+        }
+      },
+      "BTC-USDT/31012": {
+        "display_id": "TV12",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M1",
+        "guard_mode": "M1",
+        "tp_mult": 1.35,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": 10080,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.00 | MH:10080m",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 27.1288,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 47.3464,
+              "1.15x_1.00x": 66.5061,
+              "1.00x_0.85x": 54.0924,
+              "1.00x_1.15x": 62.0188
+            },
+            "n_ge_base": 4,
+            "avg_net": 57.4909,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 27
+        }
+      },
+      "BTC-USDT/31020": {
+        "display_id": "TV20",
+        "source_group": "TV20",
+        "timeframe": "H12",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.15,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.15_SLx1.25",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 35.3913,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 61.2834,
+              "1.15x_1.00x": 52.7036,
+              "1.00x_0.85x": 40.4619,
+              "1.00x_1.15x": 70.0065
+            },
+            "n_ge_base": 4,
+            "avg_net": 56.1138,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 96
+        }
+      },
+      "BTC-USDT/31021": {
+        "display_id": "TV21",
+        "source_group": "TV20",
+        "timeframe": "H12",
+        "base_guard_mode": "M2",
+        "guard_mode": "M2",
+        "tp_mult": 1.25,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.25 | BE:0.55",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 26.1301,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 35.7723,
+              "1.15x_1.00x": 29.858,
+              "1.00x_0.85x": 36.8188,
+              "1.00x_1.15x": 32.8875
+            },
+            "n_ge_base": 4,
+            "avg_net": 33.8341,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 63
+        }
+      },
+      "BTC-USDT/31027": {
+        "display_id": "TV27",
+        "source_group": "TV20",
+        "timeframe": "D1",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.15,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.15_SLx1.00 | BE:0.55",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 9.0492,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 11.535,
+              "1.15x_1.00x": 17.6201,
+              "1.00x_0.85x": 13.0876,
+              "1.00x_1.15x": 20.0691
+            },
+            "n_ge_base": 4,
+            "avg_net": 15.5779,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 47
+        }
+      },
+      "BTC-USDT/31028": {
+        "display_id": "TV28",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 0.85,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx0.85_SLx1.25 | BE:0.70",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 9.3492,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 33.3857,
+              "1.15x_1.00x": 42.1331,
+              "1.00x_0.85x": 34.7132,
+              "1.00x_1.15x": 43.3746
+            },
+            "n_ge_base": 3,
+            "avg_net": 38.4016,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 24
+        }
+      },
+      "BTC-USDT/4": {
+        "display_id": "BTC-USDT/C4",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx0.85",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 11.6419,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 16.0292,
+              "1.15x_1.00x": 26.3601,
+              "1.00x_0.85x": 25.1837,
+              "1.00x_1.15x": 18.8289
+            },
+            "n_ge_base": 4,
+            "avg_net": 21.6005,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 31
+        }
+      },
+      "BTC-USDT/6": {
+        "display_id": "BTC-USDT/C6",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.25,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx0.85",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 15.6162,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 24.9612,
+              "1.15x_1.00x": 37.3065,
+              "1.00x_0.85x": 25.4295,
+              "1.00x_1.15x": 38.9936
+            },
+            "n_ge_base": 4,
+            "avg_net": 31.6727,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 49
+        }
+      },
+      "BTC-USDT/7": {
+        "display_id": "BTC-USDT/C7",
+        "source_group": "PRUNE23",
+        "timeframe": "15m",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.15",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 14.0585,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 28.2407,
+              "1.15x_1.00x": 27.4013,
+              "1.00x_0.85x": 33.8142,
+              "1.00x_1.15x": 36.1776
+            },
+            "n_ge_base": 4,
+            "avg_net": 31.4085,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 23
+        }
+      },
+      "BTC-USDT/9": {
+        "display_id": "BTC-USDT/C9",
+        "source_group": "PRUNE23",
+        "timeframe": "15m",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/1": {
+        "display_id": "ETH-USDT/C1",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": 2880,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.25 | BE:0.55 | MH:2880m",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 50.289,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 11.9029,
+              "1.15x_1.00x": 49.9363,
+              "1.00x_0.85x": 10.0499,
+              "1.00x_1.15x": 37.1716
+            },
+            "n_ge_base": 4,
+            "avg_net": 27.2652,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 106
+        }
+      },
+      "ETH-USDT/10": {
+        "display_id": "ETH-USDT/C10",
+        "source_group": "PRUNE23",
+        "timeframe": "15m",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/101": {
+        "display_id": "ETH-USDT/C11",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/102": {
+        "display_id": "ETH-USDT/C12",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M2",
+        "guard_mode": "M2",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/103": {
+        "display_id": "ETH-USDT/C13",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M2",
+        "guard_mode": "M2",
+        "tp_mult": 1.25,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.15",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 21.2193,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 26.5833,
+              "1.15x_1.00x": 41.4573,
+              "1.00x_0.85x": 25.4045,
+              "1.00x_1.15x": 34.2294
+            },
+            "n_ge_base": 4,
+            "avg_net": 31.9187,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 79
+        }
+      },
+      "ETH-USDT/104": {
+        "display_id": "ETH-USDT/C14",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.25,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.00",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 3.8903,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 9.8473,
+              "1.15x_1.00x": 17.4019,
+              "1.00x_0.85x": 14.7973,
+              "1.00x_1.15x": 13.0263
+            },
+            "n_ge_base": 3,
+            "avg_net": 13.7682,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 27
+        }
+      },
+      "ETH-USDT/105": {
+        "display_id": "ETH-USDT/C15",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.25,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.25",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 87.5217,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 97.3989,
+              "1.15x_1.00x": 138.1736,
+              "1.00x_0.85x": 107.1284,
+              "1.00x_1.15x": 181.5861
+            },
+            "n_ge_base": 4,
+            "avg_net": 131.0717,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 168
+        }
+      },
+      "ETH-USDT/3": {
+        "display_id": "ETH-USDT/C3",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 4
+        }
+      },
+      "ETH-USDT/31007": {
+        "display_id": "TV07",
+        "source_group": "TV20",
+        "timeframe": "H4",
+        "base_guard_mode": "M1",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | GM:M1->M0 | TPx1.35_SLx1.00 | BE:0.55",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0357,
+          "dv_stress_gain": 30.8241,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 55.6714,
+              "1.15x_1.00x": 87.7839,
+              "1.00x_0.85x": 60.3288,
+              "1.00x_1.15x": 67.5501
+            },
+            "n_ge_base": 4,
+            "avg_net": 67.8335,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 85
+        }
+      },
+      "ETH-USDT/31008": {
+        "display_id": "TV08",
+        "source_group": "TV20",
+        "timeframe": "H4",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.25,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx0.85 | BE:0.70",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 28.4889,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 106.2698,
+              "1.15x_1.00x": 119.5523,
+              "1.00x_0.85x": 98.9036,
+              "1.00x_1.15x": 120.0075
+            },
+            "n_ge_base": 4,
+            "avg_net": 111.1833,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 12
+        }
+      },
+      "ETH-USDT/31009": {
+        "display_id": "TV09",
+        "source_group": "TV20",
+        "timeframe": "H4",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx1.00",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 12.1852,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 68.2804,
+              "1.15x_1.00x": 80.5555,
+              "1.00x_0.85x": 38.9823,
+              "1.00x_1.15x": 67.5222
+            },
+            "n_ge_base": 3,
+            "avg_net": 63.8351,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 9
+        }
+      },
+      "ETH-USDT/31014": {
+        "display_id": "TV14",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.35_SLx0.85",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 16.3491,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 43.9735,
+              "1.15x_1.00x": 58.8942,
+              "1.00x_0.85x": 39.2183,
+              "1.00x_1.15x": 52.7819
+            },
+            "n_ge_base": 4,
+            "avg_net": 48.717,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 125
+        }
+      },
+      "ETH-USDT/31015": {
+        "display_id": "TV15",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.15,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.15_SLx1.25",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 10.7522,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 23.3811,
+              "1.15x_1.00x": 34.1901,
+              "1.00x_0.85x": 29.6111,
+              "1.00x_1.15x": 37.8485
+            },
+            "n_ge_base": 3,
+            "avg_net": 31.2577,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 12
+        }
+      },
+      "ETH-USDT/31016": {
+        "display_id": "TV16",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M2",
+        "guard_mode": "M2",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 30
+        }
+      },
+      "ETH-USDT/31017": {
+        "display_id": "TV17",
+        "source_group": "TV20",
+        "timeframe": "H8",
+        "base_guard_mode": "M2",
+        "guard_mode": "M0",
+        "tp_mult": 1.35,
+        "sl_mult": 0.85,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | GM:M2->M0 | TPx1.35_SLx0.85",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.053,
+          "dv_stress_gain": 33.8995,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 43.7298,
+              "1.15x_1.00x": 80.7768,
+              "1.00x_0.85x": 58.3871,
+              "1.00x_1.15x": 70.6375
+            },
+            "n_ge_base": 4,
+            "avg_net": 63.3828,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 24
+        }
+      },
+      "ETH-USDT/31022": {
+        "display_id": "TV22",
+        "source_group": "TV20",
+        "timeframe": "H12",
+        "base_guard_mode": "M2",
+        "guard_mode": "M2",
+        "tp_mult": 1.25,
+        "sl_mult": 1.25,
+        "be_trigger_ratio": 0.55,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.25 | BE:0.55",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 23.0745,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 14.6343,
+              "1.15x_1.00x": 29.4754,
+              "1.00x_0.85x": 13.4833,
+              "1.00x_1.15x": 35.5808
+            },
+            "n_ge_base": 4,
+            "avg_net": 23.2934,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 137
+        }
+      },
+      "ETH-USDT/31023": {
+        "display_id": "TV23",
+        "source_group": "TV20",
+        "timeframe": "H12",
+        "base_guard_mode": "M1",
+        "guard_mode": "M1",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 6
+        }
+      },
+      "ETH-USDT/31024": {
+        "display_id": "TV24",
+        "source_group": "TV20",
+        "timeframe": "H12",
+        "base_guard_mode": "M1",
+        "guard_mode": "M1",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/31030": {
+        "display_id": "TV30",
+        "source_group": "TV20",
+        "timeframe": "D1",
+        "base_guard_mode": "M3",
+        "guard_mode": "M3",
+        "tp_mult": 1.25,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": 0.7,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.25_SLx1.00 | BE:0.70",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 1.0,
+          "dv_stress_gain": 10.0068,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 25.422,
+              "1.15x_1.00x": 31.8194,
+              "1.00x_0.85x": 13.2243,
+              "1.00x_1.15x": 27.2519
+            },
+            "n_ge_base": 3,
+            "avg_net": 24.4294,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 69
+        }
+      },
+      "ETH-USDT/31031": {
+        "display_id": "TV31",
+        "source_group": "TV20",
+        "timeframe": "D1",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 0
+        }
+      },
+      "ETH-USDT/4": {
+        "display_id": "ETH-USDT/C4",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.0,
+        "sl_mult": 1.0,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": false,
+        "reason": "KEEP_BASELINE_NO_SENSITIVITY_VERIFIED_DUAL_WIN",
+        "verification": {
+          "n_fast_pass": 4
+        }
+      },
+      "ETH-USDT/6": {
+        "display_id": "ETH-USDT/C6",
+        "source_group": "PRUNE23",
+        "timeframe": "1h",
+        "base_guard_mode": "M0",
+        "guard_mode": "M3",
+        "tp_mult": 1.25,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NONE",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | GM:M0->M3 | TPx1.25_SLx1.15",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 0.8866,
+          "dv_stress_gain": 6.736,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 23.4514,
+              "1.15x_1.00x": 27.8542,
+              "1.00x_0.85x": 10.8894,
+              "1.00x_1.15x": 20.6182
+            },
+            "n_ge_base": 3,
+            "avg_net": 20.7033,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 15
+        }
+      },
+      "ETH-USDT/7": {
+        "display_id": "ETH-USDT/C7",
+        "source_group": "PRUNE23",
+        "timeframe": "15m",
+        "base_guard_mode": "M0",
+        "guard_mode": "M0",
+        "tp_mult": 1.15,
+        "sl_mult": 1.15,
+        "be_trigger_ratio": null,
+        "be_offset_pct": null,
+        "max_bars_held": null,
+        "filter_name": "NO_H4_ATR_Q90",
+        "changed": true,
+        "reason": "DUAL_NET_WIN | TPx1.15_SLx1.15 | FLT:NO_H4_ATR_Q90",
+        "verification": {
+          "gate_type": "DUAL_NET_WIN",
+          "retention": 0.8667,
+          "dv_stress_gain": 26.6822,
+          "sensitivity": {
+            "neighbors": {
+              "0.85x_1.00x": 45.3202,
+              "1.15x_1.00x": 55.2553,
+              "1.00x_0.85x": 34.8714,
+              "1.00x_1.15x": 43.5351
+            },
+            "n_ge_base": 4,
+            "avg_net": 44.7455,
+            "all_pos_ok": true
+          },
+          "n_fast_pass": 25
+        }
+      }
+    },
+    "ict6": {
+      "BTC_HY08": {
+        "strategy_key": "BTC-USDT/49001",
+        "symbol": "BTC-USDT",
+        "combo_id": 49001,
+        "rr_ratio": 2.0,
+        "sl_buffer_atr": 0.35,
+        "min_sl_pct": 0.006,
+        "max_sl_pct": null,
+        "be_trigger_r": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "sl_buffer_atr 0.25->0.35 reduces swing-wick stop-hunts; min_sl_pct=0.006 protects 37 tight-SL trades from slippage. Chosen over rr=2.25 narrow peak because ±15% TP/SL worst neighbor is higher (+65.1 vs +62.1 STRESS) and flat.",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 53.65,
+          "opt_min_neighbor_dv_net": 65.09,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 51.91,
+              "val_net": 30.35,
+              "dv_net": 82.26,
+              "dv_m2m_dd": 25.43
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 49.48,
+              "val_net": 20.28,
+              "dv_net": 69.76,
+              "dv_m2m_dd": 20.58
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 31.42,
+              "val_net": 40.39,
+              "dv_net": 71.8,
+              "dv_m2m_dd": 31.15
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 52.14,
+              "val_net": 20.87,
+              "dv_net": 73.01,
+              "dv_m2m_dd": 26.34
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 39.16,
+              "val_net": 25.93,
+              "dv_net": 65.09,
+              "dv_m2m_dd": 31.72
+            }
+          }
+        }
+      },
+      "ETH_HY08": {
+        "strategy_key": "ETH-USDT/49002",
+        "symbol": "ETH-USDT",
+        "combo_id": 49002,
+        "rr_ratio": 2.0,
+        "sl_buffer_atr": 0.25,
+        "min_sl_pct": null,
+        "max_sl_pct": 0.04,
+        "be_trigger_r": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 4 extreme 4.6%-7.1% SLs, 100% trade retention). Cuts M2M DD -15.9%, lifts DEV & VAL STRESS and doubles worst ±15% neighbor (+15.9 -> +36.1).",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 15.86,
+          "opt_min_neighbor_dv_net": 36.11,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 21.53,
+              "val_net": 36.33,
+              "dv_net": 57.86,
+              "dv_m2m_dd": 26.71
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 9.45,
+              "val_net": 26.87,
+              "dv_net": 36.32,
+              "dv_m2m_dd": 30.56
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 2.63,
+              "val_net": 33.47,
+              "dv_net": 36.11,
+              "dv_m2m_dd": 31.68
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 23.05,
+              "val_net": 26.54,
+              "dv_net": 49.59,
+              "dv_m2m_dd": 24.89
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 14.63,
+              "val_net": 32.98,
+              "dv_net": 47.61,
+              "dv_m2m_dd": 31.76
+            }
+          }
+        }
+      },
+      "ETH_A2": {
+        "strategy_key": "ETH-USDT/49003",
+        "symbol": "ETH-USDT",
+        "combo_id": 49003,
+        "rr_ratio": 2.75,
+        "sl_buffer_atr": 0.25,
+        "min_sl_pct": null,
+        "max_sl_pct": 0.04,
+        "be_trigger_r": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "BB/KC Squeeze breakouts capture wider expansion moves: interior plateau optimum rr_ratio=2.75 (chosen over grid edge 3.00) + unified ETH max_sl_pct=0.040. 100% retention; every ±15% neighbor (+73.2 to +119.2) beats baseline center (+69.7).",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 55.05,
+          "opt_min_neighbor_dv_net": 73.16,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 67.05,
+              "val_net": 21.33,
+              "dv_net": 88.38,
+              "dv_m2m_dd": 16.93
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 47.85,
+              "val_net": 26.08,
+              "dv_net": 73.93,
+              "dv_m2m_dd": 16.93
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 90.8,
+              "val_net": 28.37,
+              "dv_net": 119.17,
+              "dv_m2m_dd": 16.93
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 71.31,
+              "val_net": 9.46,
+              "dv_net": 80.77,
+              "dv_m2m_dd": 15.67
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 55.17,
+              "val_net": 17.99,
+              "dv_net": 73.16,
+              "dv_m2m_dd": 18.71
+            }
+          }
+        }
+      },
+      "ETH_A3": {
+        "strategy_key": "ETH-USDT/49004",
+        "symbol": "ETH-USDT",
+        "combo_id": 49004,
+        "rr_ratio": 2.0,
+        "sl_buffer_atr": 0.25,
+        "min_sl_pct": null,
+        "max_sl_pct": 0.04,
+        "be_trigger_r": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 3 extreme SLs in DEV, VAL unchanged at 100% of baseline). 100% retention; lowers M2M DD and lifts minS.",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 38.43,
+          "opt_min_neighbor_dv_net": 39.73,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 31.79,
+              "val_net": 22.63,
+              "dv_net": 54.42,
+              "dv_m2m_dd": 19.54
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 23.4,
+              "val_net": 16.33,
+              "dv_net": 39.73,
+              "dv_m2m_dd": 19.54
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 15.77,
+              "val_net": 28.93,
+              "dv_net": 44.69,
+              "dv_m2m_dd": 19.54
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 36.54,
+              "val_net": 12.11,
+              "dv_net": 48.65,
+              "dv_m2m_dd": 16.97
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 20.98,
+              "val_net": 23.0,
+              "dv_net": 43.98,
+              "dv_m2m_dd": 22.43
+            }
+          }
+        }
+      },
+      "ETH_V3": {
+        "strategy_key": "ETH-USDT/49005",
+        "symbol": "ETH-USDT",
+        "combo_id": 49005,
+        "rr_ratio": 2.0,
+        "sl_buffer_atr": 0.25,
+        "min_sl_pct": null,
+        "max_sl_pct": 0.04,
+        "be_trigger_r": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "Unified ETH tail-risk cap max_sl_pct=0.040 (clamps 3 extreme SLs in DEV, VAL unchanged at 100% of baseline). BE rejected because be_r=1.0 cut VAL net to 72%.",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 23.02,
+          "opt_min_neighbor_dv_net": 26.44,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 21.71,
+              "val_net": 13.66,
+              "dv_net": 35.37,
+              "dv_m2m_dd": 18.99
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 17.4,
+              "val_net": 9.61,
+              "dv_net": 27.01,
+              "dv_m2m_dd": 18.99
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 15.7,
+              "val_net": 10.73,
+              "dv_net": 26.44,
+              "dv_m2m_dd": 18.99
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 19.92,
+              "val_net": 15.34,
+              "dv_net": 35.26,
+              "dv_m2m_dd": 17.12
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 21.8,
+              "val_net": 14.79,
+              "dv_net": 36.59,
+              "dv_m2m_dd": 15.24
+            }
+          }
+        }
+      },
+      "ETH_ICT07": {
+        "strategy_key": "ETH-USDT/49006",
+        "symbol": "ETH-USDT",
+        "combo_id": 49006,
+        "rr_ratio": 2.0,
+        "sl_buffer_atr": 0.25,
+        "min_sl_pct": null,
+        "max_sl_pct": 0.04,
+        "be_trigger_r": 1.0,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "guard_mode": "M0",
+        "filter_name": "NONE",
+        "changed": true,
+        "gate_status": "PASS",
+        "reason": "Conservative BE at 1.0R (offset +0.0012, active from next M1 bar) + unified ETH max_sl_pct=0.040. 100% retention; lifts BOTH DEV & VAL STRESS, cuts M2M DD -41.7% (19.16 -> 11.17), raises Net/M2M_DD 1.16 -> 2.61 and minS +7.7 -> +20.1.",
+        "sensitivity_stress_dv": {
+          "base_min_neighbor_dv_net": 7.68,
+          "opt_min_neighbor_dv_net": 20.09,
+          "opt_points": {
+            "tp1.00_sl1.00": {
+              "dev_net": 17.52,
+              "val_net": 11.59,
+              "dv_net": 29.11,
+              "dv_m2m_dd": 11.17
+            },
+            "tp0.85_sl1.00": {
+              "dev_net": 12.32,
+              "val_net": 7.77,
+              "dv_net": 20.09,
+              "dv_m2m_dd": 11.48
+            },
+            "tp1.15_sl1.00": {
+              "dev_net": 8.36,
+              "val_net": 15.42,
+              "dv_net": 23.78,
+              "dv_m2m_dd": 12.66
+            },
+            "tp1.00_sl0.85": {
+              "dev_net": 17.1,
+              "val_net": 13.35,
+              "dv_net": 30.45,
+              "dv_m2m_dd": 10.41
+            },
+            "tp1.00_sl1.15": {
+              "dev_net": 10.59,
+              "val_net": 10.99,
+              "dv_net": 21.58,
+              "dv_m2m_dd": 12.49
+            }
+          }
+        }
+      }
+    },
+    "new12_exit": {
+      "ETH-USDT/N2_ETH_H2_LB48": {
+        "display_id": "N2_ETH_H2_LB48",
+        "source_group": "NEW_INTRADAY",
+        "symbol": "ETH-USDT",
+        "timeframe": "H2",
+        "guard_mode": "M3",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 78.3978,
+        "dv_stress_after": 78.3978,
+        "dv_m2m_before": 23.8016,
+        "dv_m2m_after": 23.8016,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "ETH-USDT/N3_ETH_H2_BBKC12": {
+        "display_id": "N3_ETH_H2_BBKC12",
+        "source_group": "NEW_INTRADAY",
+        "symbol": "ETH-USDT",
+        "timeframe": "H2",
+        "guard_mode": "M3",
+        "base_be_trigger_ratio": 0.6,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": 0.6,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 40.665,
+        "dv_stress_after": 40.665,
+        "dv_m2m_before": 20.5042,
+        "dv_m2m_after": 20.5042,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "BTC-USDT/N3_BTC_H2_BBKC12": {
+        "display_id": "N3_BTC_H2_BBKC12",
+        "source_group": "NEW_INTRADAY",
+        "symbol": "BTC-USDT",
+        "timeframe": "H2",
+        "guard_mode": "M1",
+        "base_be_trigger_ratio": 0.6,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": 0.6,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 31.1858,
+        "dv_stress_after": 31.1858,
+        "dv_m2m_before": 18.2606,
+        "dv_m2m_after": 18.2606,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "BTC-USDT/N4_BTC_H1_RSI4": {
+        "display_id": "N4_BTC_H1_RSI4",
+        "source_group": "NEW_INTRADAY",
+        "symbol": "BTC-USDT",
+        "timeframe": "H1",
+        "guard_mode": "M2",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 32.4208,
+        "dv_stress_after": 32.4208,
+        "dv_m2m_before": 17.4566,
+        "dv_m2m_after": 17.4566,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "BTC-USDT/N5_H6_M3": {
+        "display_id": "BTC_N5_H6",
+        "source_group": "NEW_SWING",
+        "symbol": "BTC-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M3",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 53.1754,
+        "dv_stress_after": 53.1754,
+        "dv_m2m_before": 18.8684,
+        "dv_m2m_after": 18.8684,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "ETH-USDT/N5_H6_M2": {
+        "display_id": "ETH_N5_H6",
+        "source_group": "NEW_SWING",
+        "symbol": "ETH-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M2",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": 10080,
+        "changed": true,
+        "gate": "NET_WIN",
+        "sensitivity": {
+          "neighbors": {
+            "0.85x_1.00x": 61.0216,
+            "1.15x_1.00x": 90.2545,
+            "1.00x_0.85x": 73.442,
+            "1.00x_1.15x": 85.6035
+          },
+          "n_ge_base": 2,
+          "avg_net": 77.5804,
+          "all_pos": true
+        },
+        "dv_stress_before": 73.4719,
+        "dv_stress_after": 80.1358,
+        "dv_m2m_before": 19.8942,
+        "dv_m2m_after": 19.5685,
+        "reason": "NET_WIN | cap=None(KEEP_RR) | BE=None | MH=10080"
+      },
+      "ETH-USDT/N6_H2_M0": {
+        "display_id": "ETH_N6_H2",
+        "source_group": "NEW_SWING",
+        "symbol": "ETH-USDT",
+        "timeframe": "H2",
+        "guard_mode": "M0",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 33.3278,
+        "dv_stress_after": 33.3278,
+        "dv_m2m_before": 14.0814,
+        "dv_m2m_after": 14.0814,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "ETH-USDT/N6_H6_M0": {
+        "display_id": "ETH_N6_H6",
+        "source_group": "NEW_SWING",
+        "symbol": "ETH-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M0",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 68.8408,
+        "dv_stress_after": 68.8408,
+        "dv_m2m_before": 20.3843,
+        "dv_m2m_after": 20.3843,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "BTC-USDT/N7_H6_M1": {
+        "display_id": "BTC_N7_H6",
+        "source_group": "NEW_SWING",
+        "symbol": "BTC-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M1",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": 0.022,
+        "tp_mode": "KEEP_TP",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": true,
+        "gate": "NET_WIN",
+        "sensitivity": {
+          "neighbors": {
+            "0.85x_1.00x": 57.7248,
+            "1.15x_1.00x": 85.4707,
+            "1.00x_0.85x": 56.3561,
+            "1.00x_1.15x": 70.6136
+          },
+          "n_ge_base": 2,
+          "avg_net": 67.5413,
+          "all_pos": true
+        },
+        "dv_stress_before": 63.3034,
+        "dv_stress_after": 79.2692,
+        "dv_m2m_before": 23.1817,
+        "dv_m2m_after": 17.7246,
+        "reason": "NET_WIN | cap=0.022(KEEP_TP) | BE=None | MH=None"
+      },
+      "ETH-USDT/N7_H2_M2": {
+        "display_id": "ETH_N7_H2",
+        "source_group": "NEW_SWING",
+        "symbol": "ETH-USDT",
+        "timeframe": "H2",
+        "guard_mode": "M2",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 47.2609,
+        "dv_stress_after": 47.2609,
+        "dv_m2m_before": 21.1297,
+        "dv_m2m_after": 21.1297,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "ETH-USDT/N7_H4_M2": {
+        "display_id": "ETH_N7_H4",
+        "source_group": "NEW_SWING",
+        "symbol": "ETH-USDT",
+        "timeframe": "H4",
+        "guard_mode": "M2",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 119.6174,
+        "dv_stress_after": 119.6174,
+        "dv_m2m_before": 24.7211,
+        "dv_m2m_after": 24.7211,
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "BTC-USDT/N8_H6_M2": {
+        "display_id": "BTC_N8_H6",
+        "source_group": "NEW_SWING",
+        "symbol": "BTC-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M2",
+        "base_be_trigger_ratio": 0.65,
+        "base_max_bars_held": null,
+        "sl_max_cap": 0.02,
+        "tp_mode": "KEEP_TP",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": true,
+        "gate": "NET_WIN",
+        "sensitivity": {
+          "neighbors": {
+            "0.85x_1.00x": 70.2763,
+            "1.15x_1.00x": 38.4898,
+            "1.00x_0.85x": 91.6207,
+            "1.00x_1.15x": 94.64
+          },
+          "n_ge_base": 2,
+          "avg_net": 73.7567,
+          "all_pos": true
+        },
+        "dv_stress_before": 72.4075,
+        "dv_stress_after": 91.3089,
+        "dv_m2m_before": 22.5315,
+        "dv_m2m_after": 21.8337,
+        "reason": "NET_WIN | cap=0.02(KEEP_TP) | BE=None | MH=None"
+      }
+    },
+    "new2_ortho_exit": {
+      "BTC-USDT/O8_BTC_H6_176": {
+        "display_id": "O8_BTC_H6_176",
+        "source_group": "NEW_ORTHO",
+        "family": "O8_DONCHIAN_CLV_DIV",
+        "symbol": "BTC-USDT",
+        "timeframe": "H6",
+        "guard_mode": "M0",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 72.7758,
+        "dv_stress_after": 72.7758,
+        "dv_m2m_before": 20.2946,
+        "dv_m2m_after": 20.2946,
+        "params": {
+          "cooldown_bars": 4,
+          "lookback": 20,
+          "margin": 3.0,
+          "osc": "rsi14",
+          "rr": 2.0,
+          "sl_atr_mult": 1.5,
+          "timeframe": "H6"
+        },
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      },
+      "ETH-USDT/O2_ETH_H4_44": {
+        "display_id": "O2_ETH_H4_44",
+        "source_group": "NEW_ORTHO",
+        "family": "O2_CROSS_LEADLAG",
+        "symbol": "ETH-USDT",
+        "timeframe": "H4",
+        "guard_mode": "M0",
+        "base_be_trigger_ratio": null,
+        "base_max_bars_held": null,
+        "sl_max_cap": null,
+        "tp_mode": "KEEP_RR",
+        "be_trigger_ratio": null,
+        "be_offset_pct": 0.0012,
+        "max_bars_held": null,
+        "changed": false,
+        "gate": "UNCHANGED",
+        "sensitivity": {},
+        "dv_stress_before": 53.6564,
+        "dv_stress_after": 53.6564,
+        "dv_m2m_before": 22.7855,
+        "dv_m2m_after": 22.7855,
+        "params": {
+          "cooldown_bars": 4,
+          "imp_th": 1.2,
+          "mode": "fakeout_fade",
+          "rr": 1.8,
+          "sl_atr_mult": 1.5,
+          "timeframe": "H4",
+          "wick_min": 0.3
+        },
+        "reason": "NO_CANDIDATE_PASSED_DEV_VAL_GATE"
+      }
+    }
+  }
+}

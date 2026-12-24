@@ -1,0 +1,3 @@
+strategy_key,display_id,family,symbol,timeframe,changed,gate,sl_max_cap,tp_mode,be_trigger_ratio,max_bars_held,dev_before,dev_after,val_before,val_after,dv_before,dv_after,m2m_before,m2m_after,reason
+BTC-USDT/O8_BTC_H6_176,O8_BTC_H6_176,O8_DONCHIAN_CLV_DIV,BTC-USDT,H6,False,UNCHANGED,,KEEP_RR,,,31.4753,31.4753,41.3006,41.3006,72.7758,72.7758,20.2946,20.2946,NO_CANDIDATE_PASSED_DEV_VAL_GATE
+ETH-USDT/O2_ETH_H4_44,O2_ETH_H4_44,O2_CROSS_LEADLAG,ETH-USDT,H4,False,UNCHANGED,,KEEP_RR,,,40.429,40.429,13.2275,13.2275,53.6564,53.6564,22.7855,22.7855,NO_CANDIDATE_PASSED_DEV_VAL_GATE

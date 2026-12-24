@@ -1,0 +1,69 @@
+{
+  "status": "LOCAL_OFFICIAL_BENCHMARK",
+  "version": "PLUS63_OPT_V1",
+  "portfolio": "P3_PLUS63_OPT_V1",
+  "supersedes": "PLUS61_OPT_V1",
+  "owner_decision_date": "2026-12-24",
+  "registry_sha256": "266486cc79e9326f020b4fb2e08aa62e5843fb4fa87de9ba9946eaa35277fc1d",
+  "accounting_all_pass": true,
+  "origin_config_name": "PLUS61_OPT_V1_PLUS_O2_O8_EXIT_OPT",
+  "output_files": {
+    "BACKTEST_REFERENCE.json": {
+      "sha256": "e80fec759e5441565afc25211c520d33d0b4b725ca814417088a0fbd9b4042f1",
+      "rows": null
+    },
+    "COMPARISON_LEDGERS.parquet": {
+      "sha256": "b9d1294cb4e31f1ce1b1ff1a433dcbe972aa05d5d5ce0173a8c68e1532f66441",
+      "rows": 48765
+    },
+    "COMPARISON_PORTFOLIOS.csv": {
+      "sha256": "d40af1f67b3be8ca34ce7b35c24352bf48df7dc7cf172b24a2dc8a6c28963a73",
+      "rows": 12
+    },
+    "CUMULATIVE_PNL.csv": {
+      "sha256": "6d2d81292372400bf88dfc0d594c4bbeb2e14ba9011873bc0816701de1e34475",
+      "rows": 19227
+    },
+    "FROZEN_CONFIG.json": {
+      "sha256": "fa0b3240f06bafad2e1a0abad7c36f3686374013d561ed5d2c1295f7ad69d25f",
+      "rows": null
+    },
+    "historical_PLUS61_REFERENCE.json": {
+      "sha256": "d70d83122959fa0d4d370bb5f3f8341a79f8ac7a58167e05f7a90001f45664c7",
+      "rows": null
+    },
+    "MONTHLY_SUMMARY.csv": {
+      "sha256": "ffe679d8ce5e5a655070e464de6574bf3c5b941b9097dd161522d4a9e1976f18",
+      "rows": 324
+    },
+    "PER_STRATEGY.csv": {
+      "sha256": "93d21cf945ab4ba2c19a4105c09805e4c67586e8c5c33e77f16887ca59ceca0f",
+      "rows": 189
+    },
+    "PORTFOLIO_SUMMARY.csv": {
+      "sha256": "1210e647ee6e54ab27813135ca79cca69f361eadc2326b61743058197ab8b5cd",
+      "rows": 3
+    },
+    "REGISTRY_63.csv": {
+      "sha256": "266486cc79e9326f020b4fb2e08aa62e5843fb4fa87de9ba9946eaa35277fc1d",
+      "rows": 63
+    },
+    "TRADE_LEDGER_PLUS63.parquet": {
+      "sha256": "72d34fc7cd99b46349c024bfe4a340f62574456fc6f8419d6503b96309865095",
+      "rows": 26526
+    },
+    "YEARLY_STRATEGY.csv": {
+      "sha256": "1cd42e10b8e0d7c01c72dfceda2350492e538920f6ea698428ec73d4a60c3440",
+      "rows": 714
+    },
+    "plus63_combo_semantics.csv": {
+      "sha256": "a979fef9533ad1e1fe77169f63c3f9c8d4eef69af003538aafb0ff33f22a4f3d",
+      "rows": 63
+    },
+    "LOCAL_FINAL_REFERENCE.md": {
+      "sha256": "1b6e1ec90911e661488b745295ef0b26595448754f56935cc149d87bb455b290",
+      "rows": null
+    }
+  },
+  "final_local_reference": true
+}
