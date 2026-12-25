@@ -1,7 +1,22 @@
 /* Autotrade read-only · BTC/ETH Combo table and entry-date calendar. */
 'use strict';
 // Presentation only: preserve canonical combo IDs for joins, filters and PnL.
-const PLUS49_LABELS = Object.freeze({
+// Same table as autotrade_v3/live/combo_labels.py.
+const COMBO_LABELS = Object.freeze({
+  N2_ETH_H2_LB48: 'N2',
+  N3_ETH_H2_BBKC12: 'N3',
+  N3_BTC_H2_BBKC12: 'N3',
+  N4_BTC_H1_RSI4: 'N4',
+  BTC_N5_H6: 'N5',
+  ETH_N5_H6: 'N5',
+  ETH_N6_H2: 'N6-H2',
+  ETH_N6_H6: 'N6-H6',
+  BTC_N7_H6: 'N7',
+  ETH_N7_H2: 'N7-H2',
+  ETH_N7_H4: 'N7-H4',
+  BTC_N8_H6: 'N8',
+  O2_ETH_H4_44: 'O2',
+  O8_BTC_H6_176: 'O8',
   PLUS49_BTC_HY08_PO3_ADX_REGIME: 'HY08',
   PLUS49_ETH_HY08_PO3_ADX_REGIME: 'HY08',
   PLUS49_ETH_A2_BB_KC_SQUEEZE: 'A2',
@@ -10,8 +25,8 @@ const PLUS49_LABELS = Object.freeze({
   PLUS49_ETH_ICT07_POWER_OF_THREE: 'ICT07'
 });
 function comboDisplayName(value) {
-  return Object.prototype.hasOwnProperty.call(PLUS49_LABELS, value)
-    ? PLUS49_LABELS[value] : (value || '—');
+  return Object.prototype.hasOwnProperty.call(COMBO_LABELS, value)
+    ? COMBO_LABELS[value] : (value || '—');
 }
 
 const $ = id => document.getElementById(id);
