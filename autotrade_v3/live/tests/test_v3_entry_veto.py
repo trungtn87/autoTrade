@@ -6,6 +6,7 @@ covered here because that ledger is not present in this checkout.
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -318,31 +319,77 @@ def _guard_with_loader(loader_frames: list[pd.DataFrame | None], mode: str = "li
     return guard, recorder, calls
 
 
-def test_stale_peer_cache_is_reloaded_and_veto_applies() -> None:
-    fresh = _peer_frame(last_close=99.0)           # has the signal bar, D6 veto
-    stale = fresh.iloc[:-1].reset_index(drop=True)  # cache misses the just-closed bar
-    guard, recorder, calls = _guard_with_loader([stale, fresh])
-    guard.update_candles("ETH-USDT", stale)
+# --------------------------------------------------------------------------- waiting for a late peer candle
 
-    guard.submit(_signal(_sig_close_ms(fresh)))
+FRESH = _peer_frame(last_close=99.0)              # has the signal bar, D6 veto for a BUY
+STALE = FRESH.iloc[:-1].reset_index(drop=True)    # the just-closed bar has not arrived yet
+CLOSE_MS = _sig_close_ms(FRESH)
 
-    assert calls == ["ETH-USDT", "ETH-USDT"]  # first load still stale, second has the bar
-    assert recorder.calls == []                 # blocked, not fail-open
+
+def _late_guard(loader_frames, *, since_close_ms: int = 1_000, mode: str = "live"):
+    """Guard whose clock starts just after the signal candle and only moves when it sleeps."""
+    guard, recorder, calls = _guard_with_loader(loader_frames, mode)
+    guard.enabled = False                           # every signal straight to the recorder, veto still applies
+    clock = [CLOSE_MS + since_close_ms]
+    release = threading.Event()
+
+    def sleep(sec: float) -> None:
+        assert release.wait(5)
+        clock[0] += int(sec * 1000)
+
+    guard.clock_ms, guard._sleep = lambda: clock[0], sleep
+    guard.update_candles("BTC-USDT", STALE)
+    return guard, recorder, clock, release, calls
+
+
+def _eth_signal(combo: int = 31007) -> V3Signal:
+    return _signal(CLOSE_MS, symbol="ETH-USDT", combo=combo)
+
+
+@pytest.mark.parametrize(("peer", "orders"), [(FRESH, 0), (_peer_frame(last_close=99.5), 1)])
+def test_late_peer_candle_is_waited_for_in_the_background_then_the_rule_applies(peer, orders) -> None:
+    guard, recorder, clock, release, _calls = _late_guard([STALE, STALE, STALE, peer])
+    waiting = guard.submit(_eth_signal())
+    assert waiting is not None and waiting.is_alive() and waiting.name.startswith("v3-l3-")
+    assert recorder.calls == []                     # submit returned at once; nothing decided yet
+
+    release.set()
+    waiting.join(5)
+    assert len(recorder.calls) == orders
     st = guard.status()["entry_veto"]
-    assert st["blocked_d6"] == 1 and st["peer_unavailable"] == 0
+    assert (st["blocked_d6"], st["peer_unavailable"]) == (1 - orders, 0)
+    assert clock[0] < CLOSE_MS + 90_000
 
 
-def test_peer_still_missing_after_retries_fails_open() -> None:
-    fresh = _peer_frame(last_close=99.0)
-    stale = fresh.iloc[:-1].reset_index(drop=True)
-    guard, recorder, calls = _guard_with_loader([stale])
-    guard.update_candles("ETH-USDT", stale)
-
-    guard.submit(_signal(_sig_close_ms(fresh)))
-
-    assert len(calls) == guard.peer_retry_attempts
-    assert len(recorder.calls) == 1             # fail-open: entry goes through
+def test_peer_candle_that_never_comes_fails_open_after_the_time_limit() -> None:
+    guard, recorder, clock, release, _calls = _late_guard([STALE])
+    release.set()
+    guard.submit(_eth_signal()).join(5)
+    assert len(recorder.calls) == 1
     assert guard.status()["entry_veto"]["peer_unavailable"] == 1
+    assert CLOSE_MS + 90_000 <= clock[0] < CLOSE_MS + 100_000
+
+
+def test_a_signal_that_is_already_old_does_not_wait() -> None:
+    guard, recorder, _clock, _release, _calls = _late_guard([STALE], since_close_ms=120_000)
+    assert guard.submit(_eth_signal()) is None
+    assert len(recorder.calls) == 1
+
+
+def test_other_strategies_are_not_delayed_while_one_waits() -> None:
+    guard, recorder, _clock, release, _calls = _late_guard([STALE])
+    waiting = guard.submit(_eth_signal())
+    guard.submit(_eth_signal(combo=103))            # no D6 rule
+    assert [s.combo for s in recorder.calls] == [103]
+    release.set()
+    waiting.join(5)
+    assert [s.combo for s in recorder.calls] == [103, 31007]
+
+
+def test_veto_off_never_waits() -> None:
+    guard, recorder, _clock, _release, calls = _late_guard([STALE], mode="off")
+    assert guard.submit(_eth_signal()) is None
+    assert len(recorder.calls) == 1 and calls == []
 
 
 def test_fresh_peer_cache_does_not_call_loader() -> None:

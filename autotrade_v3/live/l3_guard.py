@@ -69,8 +69,8 @@ class ExecutionGuardLive:
         candle_loader: Callable[[str], pd.DataFrame] | None = None,
         clock_ms: Callable[[], int] | None = None,
         poll_sleep_sec: float = 5.0,
-        peer_retry_attempts: int = 4,
-        peer_retry_sleep_sec: float = 1.0,
+        peer_wait_sec: float = 90.0,
+        peer_poll_sec: float = 2.0,
     ) -> None:
         self.settings = settings
         self.registry = registry
@@ -95,9 +95,10 @@ class ExecutionGuardLive:
             log.error("V3_ENTRY_VETO_INVALID_MODE mode=%r fallback=off", raw_veto)
             raw_veto = "off"
         self.entry_veto_mode: str = raw_veto
-        # D6 peer candles may lag when BTC/ETH close the same M15 bar: retry the loader briefly.
-        self.peer_retry_attempts: int = max(1, int(peer_retry_attempts))
-        self.peer_retry_sleep_sec: float = max(0.0, float(peer_retry_sleep_sec))
+        # D6 peer candles may arrive well after this coin's (BTC seen ~35 s late): a signal that needs them
+        # waits on its own thread, at most ``peer_wait_sec`` after the signal candle closed.
+        self.peer_wait_ms: int = max(0, int(float(peer_wait_sec) * 1000))
+        self.peer_poll_sec: float = max(0.1, float(peer_poll_sec))
         self._sleep: Callable[[float], None] = time.sleep
         self._veto_counts: dict[str, int] = {
             "blocked_d6": 0, "blocked_no_sun": 0, "would_block": 0, "peer_unavailable": 0,
@@ -205,24 +206,48 @@ class ExecutionGuardLive:
                 log.error("V3_GUARD_ALERT_FAILED kind=%s error=%s", kind, type(exc).__name__)
 
     def _peer_candles(self, peer: str, close_ms: int) -> pd.DataFrame | None:
-        """Peer M15 bars containing ``close_ms``; re-load from the loader when the cache is stale."""
+        """Peer M15 bars, re-loaded once from the loader when the cache misses the bar closing at ``close_ms``."""
         df = self._get_candles(peer)
         if has_closed_bar(df, close_ms) or self.candle_loader is None:
             return df
-        for attempt in range(self.peer_retry_attempts):
-            try:
-                fresh = self.candle_loader(peer.upper())
-            except Exception as exc:
-                log.warning("V3_ENTRY_VETO_PEER_LOAD_FAILED peer=%s error=%s", peer, type(exc).__name__)
-                fresh = None
-            if fresh is not None and not fresh.empty:
-                self.update_candles(peer, fresh)
-                df = fresh
-                if has_closed_bar(fresh, close_ms):
-                    return fresh
-            if attempt < self.peer_retry_attempts - 1 and self.peer_retry_sleep_sec > 0:
-                self._sleep(self.peer_retry_sleep_sec)
-        return df
+        try:
+            fresh = self.candle_loader(peer.upper())
+        except Exception as exc:
+            log.warning("V3_ENTRY_VETO_PEER_LOAD_FAILED peer=%s error=%s", peer, type(exc).__name__)
+            return df
+        if fresh is None or fresh.empty:
+            return df
+        self.update_candles(peer, fresh)
+        return fresh
+
+    def _late_peer(self, sig: V3Signal) -> str | None:
+        """The coin whose candle this D6 signal still has to wait for, if waiting is still worthwhile."""
+        if self.entry_veto_mode == "off" or canonical_strategy_key(sig.symbol, sig.combo) not in D6_STRATEGY_KEYS:
+            return None
+        peer = peer_symbol_for(sig.symbol)
+        if not peer or self.candle_loader is None or self.clock_ms() >= int(sig.close_time) + self.peer_wait_ms:
+            return None
+        return None if has_closed_bar(self._peer_candles(peer, int(sig.close_time)), int(sig.close_time)) else peer
+
+    def _wait_then_submit(self, sig: V3Signal, peer: str, candles_df: pd.DataFrame | None) -> None:
+        close_ms = int(sig.close_time)
+        try:
+            # Bounded by the clock and by the number of polls, so a stuck clock cannot hold an entry.
+            for _ in range(int(self.peer_wait_ms / 1000 / self.peer_poll_sec) + 1):
+                if self.clock_ms() >= close_ms + self.peer_wait_ms:
+                    break
+                self._sleep(self.peer_poll_sec)
+                if has_closed_bar(self._peer_candles(peer, close_ms), close_ms):
+                    break
+            log.warning("V3_ENTRY_VETO_PEER_WAITED strategy_key=%s peer=%s after_close_ms=%s",
+                        canonical_strategy_key(sig.symbol, sig.combo), peer, self.clock_ms() - close_ms)
+        except Exception as exc:  # a failed wait must not lose the entry
+            log.error("V3_ENTRY_VETO_PEER_WAIT_FAILED peer=%s error=%s", peer, type(exc).__name__)
+        try:
+            self._submit_now(sig, candles_df)
+        except Exception as exc:
+            self.control.report("L3", "guard_wait_submit", f"Không chuyển được tín hiệu sau khi chờ nến: {exc}",
+                                symbol=sig.symbol, event_id=sig.event_id)
 
     def _count_veto(self, key: str) -> None:
         with self._lock:
@@ -281,6 +306,15 @@ class ExecutionGuardLive:
         if candles_df is not None:
             self.update_candles(sig.symbol, candles_df)
 
+        peer = self._late_peer(sig)
+        if peer is None:
+            return self._submit_now(sig, candles_df)
+        waiter = threading.Thread(target=self._wait_then_submit, args=(sig, peer, candles_df),
+                                  name=f"v3-l3-wait-{sig.symbol}-{sig.combo_name}", daemon=True)
+        waiter.start()
+        return waiter
+
+    def _submit_now(self, sig: V3Signal, candles_df: pd.DataFrame | None):
         # Entry veto runs before the Guard17 state machine (and before M0 passthrough).
         veto = self._entry_veto(sig)
         if veto is not None and veto.blocked and self.entry_veto_mode == "live":
