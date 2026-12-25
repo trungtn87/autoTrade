@@ -109,6 +109,14 @@ or rollback.
 
 ## Required cutover checks
 
+### D6 entry veto waits for a late peer candle (2026-12-25)
+
+A strategy with the D6 veto (BTC C14, ETH TV07, TV08, TV09, TV22, TV30) whose other
+coin has not delivered the signal candle yet now waits for it on its own thread, at
+most 90 seconds after the candle closed. No other strategy waits. When the candle
+arrives the rule applies; after the limit the entry goes through unfiltered as before.
+A restart during the wait drops that signal. Rollback: revert the change.
+
 ### PLUS63: two more strategies (2026-12-24)
 
 `V3_LIVE_63_PLUS63_OPT_V1` is the production default: `V3_LIVE_61_PLUS61_OPT_V1`
