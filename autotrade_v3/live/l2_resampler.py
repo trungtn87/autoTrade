@@ -11,6 +11,7 @@ Follows the exact lab bucketing rules used by PLUS44 / TV21:
 from __future__ import annotations
 
 import threading
+from contextlib import contextmanager
 
 import numpy as np
 import pandas as pd
@@ -178,6 +179,25 @@ class TimeframeCloseGate:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._last_emitted: dict[tuple[str, str, str], int] = {}
+        self._local = threading.local()
+
+    @contextmanager
+    def batch(self):
+        """Undo only this calculation's reservations if a later combo raises."""
+        changes = self._local.changes = []
+        try:
+            yield
+        except Exception:
+            with self._lock:
+                for key, close_ms, previous in reversed(changes):
+                    if self._last_emitted.get(key) == close_ms:
+                        if previous is None:
+                            del self._last_emitted[key]
+                        else:
+                            self._last_emitted[key] = previous
+            raise
+        finally:
+            del self._local.changes
 
     def can_emit(
         self,
@@ -213,6 +233,9 @@ class TimeframeCloseGate:
         with self._lock:
             if close_ms <= self._last_emitted.get(key, -1):
                 return False
+            changes = getattr(self._local, "changes", None)
+            if changes is not None:
+                changes.append((key, close_ms, self._last_emitted.get(key)))
             self._last_emitted[key] = close_ms
             return True
 

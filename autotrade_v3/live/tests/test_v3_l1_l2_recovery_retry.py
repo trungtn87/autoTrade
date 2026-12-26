@@ -47,12 +47,16 @@ class FakeL2:
         self.fail_calculate = set()
         self.fail_dispatch_once = False
 
-    def calculate(self, snapshot):
+    def calculate(self, snapshot, *, on_group, completed):
+        if "fake" in completed:
+            return []
         self.calculate_calls.append((snapshot.symbol, snapshot.latest_open_time))
         if snapshot.symbol in self.fail_calculate:
             self.fail_calculate.remove(snapshot.symbol)
             raise RuntimeError("mock transient L2 error")
-        return [SimpleNamespace(event_id=f"{snapshot.symbol}:{snapshot.latest_open_time}")]
+        signals = [SimpleNamespace(event_id=f"{snapshot.symbol}:{snapshot.latest_open_time}")]
+        on_group("fake", signals)
+        return signals
 
     def calculate_cross(self, snapshots):
         return []
@@ -77,6 +81,7 @@ def _runtime(monkeypatch, clock=None, *, started_ms=OPEN):
     rt._symbol_locks = {BTC: threading.Lock(), ETH: threading.Lock()}
     rt._processed = {}
     rt._snapshots, rt._cross_lock, rt._cross_last_open, rt._cross_retry_after = {}, threading.Lock(), -1, 0
+    rt._cross_pending = None
     rt._l2_last_success = {}
     rt._l2_pending = {}
     rt._l2_pending_signals = {}
