@@ -24,6 +24,8 @@ def signal_row(sig: V3Signal) -> dict:
 
 
 class L2Strategy:
+    is_stopping = None
+
     def __init__(self, store, control, alert=None, executor=None, registry: str | StrategyRegistry | None = None):
         """``registry=None`` uses the default registry (V3_STRATEGY_REGISTRY). Any invalid registry fails closed:
         no new entries are emitted, while L1/L4 keep running so open positions stay protected."""
@@ -62,7 +64,7 @@ class L2Strategy:
             return {"version": None, "error": self.registry_error, "new_entries": "blocked_invalid_registry"}
         return {**self.registry.summary(), "provenance": dict(self.registry.provenance)}
 
-    def calculate(self, snapshot) -> list[V3Signal]:
+    def calculate(self, snapshot, *, on_group=None, completed=()) -> list[V3Signal]:
         """Calculate this symbol once per newly closed M15 candle.
 
         WebSocket and watchdog callbacks for one symbol are serialized; the
@@ -79,7 +81,14 @@ class L2Strategy:
         with lock:
             if incoming_open <= self._last_calculated_open.get(sym, -1):
                 return []
-            signals = self.lab5.calculate(sym, {sym: snapshot.candles})
+            frames = {sym: snapshot.candles}
+            if on_group is None:
+                signals = self.lab5.calculate(sym, frames)
+            else:
+                signals = []
+                for name, batch in self.lab5.calculate_groups(sym, frames, completed=completed):
+                    on_group(name, batch)
+                    signals.extend(batch)
             self._last_calculated_open[sym] = incoming_open
             return signals
 
@@ -88,7 +97,8 @@ class L2Strategy:
         engine = self.lab5.new_engine if self.lab5 is not None else None
         if engine is None:
             return []
-        return engine.calculate_cross({sym: snap.candles for sym, snap in snapshots.items()})
+        with engine.gate.batch():
+            return engine.calculate_cross({sym: snap.candles for sym, snap in snapshots.items()})
 
     def preview(self, snapshot) -> list[V3Signal]:
         """Read-only signal check of a stored bar after historical backfill.
@@ -136,6 +146,8 @@ class L2Strategy:
                 to_dispatch.append(sig)
         threads = []
         for sig in to_dispatch:
+            if self.is_stopping and self.is_stopping():
+                break  # shutdown may have begun while storing the preceding signal
             # Hand to L3 first: a slow database or Discord never delays the Entry.
             if self.executor is not None:
                 try:

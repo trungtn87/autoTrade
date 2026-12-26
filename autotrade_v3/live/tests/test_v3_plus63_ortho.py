@@ -87,7 +87,7 @@ def rt(monkeypatch):
     clock.now = (LAST_O2[0] + 5_000) / 1000
     runtime.clock, runtime.sent = clock, []
     runtime.l2.executor = SimpleNamespace(submit=runtime.sent.append)
-    runtime.l2.calculate = lambda snapshot: []  # the single-coin strategies are covered elsewhere
+    runtime.l2.calculate = lambda snapshot, **kwargs: []  # the single-coin strategies are covered elsewhere
     frames = _frames()
     runtime.snap = {s: SimpleNamespace(symbol=s, candles=f, latest_open_time=LAST_O2[0] + 1 - M15,
                                        latest_close_time=LAST_O2[0]) for s, f in frames.items()}

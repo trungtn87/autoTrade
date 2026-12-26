@@ -15,6 +15,8 @@ must never wait for ETH or vice versa. Time alignment uses each frame's UTC time
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection, Iterator
+from contextlib import nullcontext
 from dataclasses import replace
 
 import pandas as pd
@@ -80,6 +82,9 @@ class Lab5Engine:
         self.registry_spec_hash: str = registry.spec_hash
         self.spec_hash: str = strategy.get_spec_hash() if strategy is not None else registry.spec_hash
         self.allowed: set[tuple[str, int]] = {(c.symbol, int(c.combo_id)) for c in registry.combos}
+        # Dispatch can decide BUY/SELL conflicts within a group only if it owns the entire combo.
+        if len(self.allowed) != len(registry.combos):
+            raise ValueError(f"{registry.version}: duplicate symbol/combo")
         self.lab_allowed: set[tuple[str, int]] = {(c.symbol, int(c.combo_id)) for c in lab_specs}
         self.combo_windows: dict[tuple[str, int], int] = {
             (c.symbol, int(c.combo_id)): c.effective_window_bars for c in registry.combos
@@ -118,16 +123,18 @@ class Lab5Engine:
             self.new_engine = Plus61NewEngine(new_specs, registry.version)
 
     def calculate(self, symbol: str, frames: dict[str, pd.DataFrame], *, use_gate: bool = True) -> list[V3Signal]:
-        """Evaluate only this symbol's latest closed M15 bar; never gate on the other symbol.
+        """Keep the original flat result order for callers that collect all groups."""
+        batches = dict(self.calculate_groups(symbol, frames, use_gate=use_gate))
+        return [s for name in ("PRUNE", "TV21", "ICT", "PLUS61_NEW") for s in batches.get(name, ())]
 
-        PRUNE23 combos dispatch through ``self.strategy.generate_signals_for_combos``.
-        TV21 combos dispatch through ``generate_tv21_signals_from_m15`` with
-        ``only_latest_closed=True`` and ``TimeframeCloseGate``.
-        """
+    def calculate_groups(self, symbol: str, frames: dict[str, pd.DataFrame], *,
+                         completed: Collection[str] = (), use_gate: bool = True
+                         ) -> Iterator[tuple[str, list[V3Signal]]]:
+        """Yield complete, disjoint combo groups, fastest first, including empty results."""
         symbol = str(symbol).upper()
         frame = frames.get(symbol)
         if frame is None or frame.empty:
-            return []
+            return
 
         lab_allowed = getattr(self, "lab_allowed", None)
         if lab_allowed is None:
@@ -139,11 +146,26 @@ class Lab5Engine:
         has_ict = bool(ict_engine and any(sym == symbol for sym, _ in ict_engine.specs))
         new_engine = getattr(self, "new_engine", None)
         has_new = bool(new_engine and any(sym == symbol for sym, _ in new_engine.specs))
-        if not lab_symbol_combos and not tv21_symbol_configs and not has_ict and not has_new:
-            return []
+        if has_new and "PLUS61_NEW" not in completed:
+            with new_engine.gate.batch() if use_gate else nullcontext():
+                signals = new_engine.calculate(symbol, frame, use_gate=use_gate)
+            yield "PLUS61_NEW", signals
+        if tv21_symbol_configs and "TV21" not in completed:
+            gate = getattr(self, "tv21_gate", None) if use_gate else None
+            tv21_spec_hash = getattr(self, "registry_spec_hash", None) or self.spec_hash
+            signals = []
+            with gate.batch() if gate else nullcontext():
+                for cfg in tv21_symbol_configs:
+                    signals.extend(generate_tv21_signals_from_m15(
+                        frame, cfg, only_latest_closed=True, gate=gate,
+                        registry_version=self.registry_version, spec_hash=tv21_spec_hash,
+                    ))
+            yield "TV21", signals
+        if has_ict and "ICT" not in completed:
+            yield "ICT", ict_engine.calculate(symbol, frame)
 
         out: list[V3Signal] = []
-        if lab_symbol_combos:
+        if lab_symbol_combos and "PRUNE" not in completed:
             combo_windows = getattr(self, "combo_windows", None) or {}
             default_w = default_window_bars_for(symbol)
             lab_specs = getattr(self, "lab_specs", None) or {}
@@ -185,25 +207,7 @@ class Lab5Engine:
                         signal_variant=None,
                     ))
 
-        if tv21_symbol_configs:
-            gate = getattr(self, "tv21_gate", None) if use_gate else None
-            tv21_spec_hash = getattr(self, "registry_spec_hash", None) or self.spec_hash
-            for cfg in tv21_symbol_configs:
-                out.extend(
-                    generate_tv21_signals_from_m15(
-                        frame,
-                        cfg,
-                        only_latest_closed=True,
-                        gate=gate,
-                        registry_version=self.registry_version,
-                        spec_hash=tv21_spec_hash,
-                    )
-                )
-        if has_ict:
-            out.extend(ict_engine.calculate(symbol, frame))
-        if has_new:
-            out.extend(new_engine.calculate(symbol, frame, use_gate=use_gate))
-        return out
+            yield "PRUNE", out
 
     def preview(self, symbol: str, frames: dict[str, pd.DataFrame]) -> list[V3Signal]:
         """Read-only evaluation without advancing the TV21 close gate."""

@@ -7,6 +7,7 @@ import logging
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import pandas as pd
@@ -28,6 +29,8 @@ class BingXKlineStream:
     def __post_init__(self)->None:
         self._stop=threading.Event()
         self._thread:threading.Thread|None=None
+        self._task:asyncio.Task|None=None
+        self._workers=self._make_workers()
         self._pending:dict[str,dict]={}
         self._last_finalized:dict[str,int]={}
         self.connected=False
@@ -41,15 +44,33 @@ class BingXKlineStream:
         self._shape_logged:set[str]=set()
         self._time_mode:dict[str,str]={}
 
+    def _make_workers(self):
+        # One unbounded FIFO per symbol, shared across socket reconnects.
+        return {s:ThreadPoolExecutor(max_workers=1,thread_name_prefix=f"v3-candle-{s}")
+                for s in self.symbols}
+
     def start(self)->None:
         if self._thread and self._thread.is_alive():
             return
+        if self._stop.is_set():
+            self._workers=self._make_workers()
         self._stop.clear()
         self._thread=threading.Thread(target=self._run,name="bingx-kline-ws",daemon=True)
         self._thread.start()
 
     def stop(self)->None:
         self._stop.set()
+        task=self._task
+        if task is not None:
+            try:
+                task.get_loop().call_soon_threadsafe(task.cancel)
+            except RuntimeError:
+                pass  # loop already closed
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+        # L1 repairs missed closes at startup. Never drain entries during shutdown.
+        for worker in self._workers.values():
+            worker.shutdown(wait=False, cancel_futures=True)
 
     def status(self)->dict:
         now_ms=int(time.time()*1000)
@@ -74,7 +95,13 @@ class BingXKlineStream:
             return
 
     def _run(self)->None:
-        asyncio.run(self._loop())
+        try:
+            asyncio.run(self._loop())
+        except asyncio.CancelledError:
+            if not self._stop.is_set():
+                raise
+        finally:
+            self._task=None
 
     def _market_data_stale(self,now_ms:int|None=None)->bool:
         if not self.connected:
@@ -88,6 +115,7 @@ class BingXKlineStream:
         return self.last_kline_ms <= 0 or now_ms-self.last_kline_ms > self.market_stale_ms
 
     async def _loop(self)->None:
+        self._task=asyncio.current_task()
         backoff=2
         while not self._stop.is_set():
             try:
@@ -358,6 +386,8 @@ class BingXKlineStream:
         return True
 
     def _finalize(self,symbol:str,candle:dict)->None:
+        if self._stop.is_set():
+            return
         ot=int(candle["open_time"])
         if ot<=int(self._last_finalized.get(symbol,0)):
             return
@@ -369,11 +399,18 @@ class BingXKlineStream:
                 details={"open_time":ot,"close_time":int(candle["close_time"])},
             )
             return
-        self._last_finalized[symbol]=ot
-        frame=pd.DataFrame([candle])
         log.info("WS_CANDLE_CLOSED symbol=%s open_time=%s close_time=%s",symbol,ot,candle["close_time"])
+        self._workers[symbol].submit(self._deliver,symbol,candle)
+        self._last_finalized[symbol]=ot
+
+    def _deliver(self,symbol:str,candle:dict)->None:
+        if self._stop.is_set():
+            return
+        ot=int(candle["open_time"])
         try:
-            self.on_closed(symbol,frame)
+            frame=pd.DataFrame([candle])
+            if not self._stop.is_set():
+                self.on_closed(symbol,frame)
         except Exception as exc:
             log.exception("WS_CANDLE_CALLBACK_ERROR symbol=%s open_time=%s",symbol,ot)
             self._emit(
