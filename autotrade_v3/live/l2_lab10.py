@@ -838,39 +838,34 @@ class Lab10CoreStrategy(Strategy):
             for side_code, series in (('L', L), ('S', S)):
                 for ot in series.index[series.fillna(False)]:
                     last = ot + (pd.Timedelta(minutes=45) if native == '1h' else pd.Timedelta(0))
-                    if last not in posmap:
+                    if last not in posmap or (only_warmup_ready and posmap[last] < warmup_bars - 1):
                         continue
                     sd = int((smc1 if native == '1h' else smc15).loc[ot])
-                    ob = (ob1 if native == '1h' else ob15).loc[ot]
-                    blocked = bool(ob['buy_blocked' if side_code == 'L' else 'sell_blocked'])
+                    ob = ob1 if native == '1h' else ob15
+                    blocked = bool(ob.at[ot, 'buy_blocked' if side_code == 'L' else 'sell_blocked'])
                     ok = bool(approved(side_code, sd, blocked, c.layer2))
+                    if only_approved and not ok:
+                        continue
                     rows.append((posmap[last], side_code, ot, sd, blocked, ok))
             rows.sort(key=lambda x: x[0])
             for p, side_code, ot, sd, blocked, ok in rows:
                 ev = _make_signal_event(sym, c, side_code, ot, p, sd, blocked, ok, d, warmup_bars)
-                if only_approved and (not ev.tags['approved']):
-                    continue
-                if only_warmup_ready and (not ev.tags['warmup_ready']):
-                    continue
                 events.append(ev)
         for c in new6_combos:
             L, S = _custom_new6_raw_signals(d1, c)
-            for ot in d1.index:
-                lng, shrt = (bool(L.loc[ot]), bool(S.loc[ot]))
-                if lng == shrt:
-                    continue
+            # Both NEW6 series are boolean on d1.index. Only one-sided bars emit events.
+            for ot in d1.index[L != S]:
                 last = ot + pd.Timedelta(minutes=45)
-                if last not in posmap:
+                if last not in posmap or (only_warmup_ready and posmap[last] < warmup_bars - 1):
                     continue
+                lng = bool(L.at[ot])
                 side_code = 'L' if lng else 'S'
                 sd = int(smc1.loc[ot])
                 blocked = bool(ob1.loc[ot, 'buy_blocked' if lng else 'sell_blocked'])
                 ok = bool(approved(side_code, sd, blocked, c.layer2))
+                if only_approved and not ok:
+                    continue
                 ev = _make_signal_event(sym, c, side_code, ot, posmap[last], sd, blocked, ok, d, warmup_bars)
-                if only_approved and (not ev.tags['approved']):
-                    continue
-                if only_warmup_ready and (not ev.tags['warmup_ready']):
-                    continue
                 events.append(ev)
         events.sort(key=lambda e: (e.signal_close_ms, int(e.tags['combo_id']), e.side))
         return events
@@ -1787,10 +1782,12 @@ class EthC1H1Both1Strategy(Lab10BaseStrategy):
             out.append(Signal(symbol=eth_c1.symbol, combo_id=eth_c1.combo_id, combo_name=eth_c1.combo_name, timeframe=eth_c1.native_timeframe, bar_position=pos, bar_open_ms=bar_open_ms, signal_close_ms=close_ms, signal_close_dt=d15.index[pos] + pd.Timedelta(milliseconds=M15_MS - 1), side=side, entry_price=ref_price, tp_price=tp_px, sl_price=sl_px, tp_pct=ep.tp_pct, sl_pct=ep.sl_pct, approved=dec.approved, warmup_ready=warmup_ok, smc_dir=sd, ob_blocked=blocked, is_new6=eth_c1.is_new6, provider=provider, signal_id=sig_id, exit_policy=ep, exit_policy_hash=ep_hash))
         return out
 
-    def generate_signals(self, data: dict[str, pd.DataFrame], symbols: list[str] | None=None, only_approved: bool=True, only_warmup_ready: bool=True) -> list[Signal]:
+    def generate_signals(self, data: dict[str, pd.DataFrame], symbols: list[str] | None=None, only_approved: bool=True, only_warmup_ready: bool=True, *, _c1_only: bool=False) -> list[Signal]:
         """Generate signals across symbols, applying H1_BOTH_1 L2 exclusively to ETH-USDT/C1."""
         self.last_l2_rejections = []
-        base_sigs = super().generate_signals(data=data, symbols=symbols, only_approved=only_approved, only_warmup_ready=only_warmup_ready)
+        # The base C1 is always replaced below. Lab 8 already ran its own core
+        # and discards every non-C1 signal from this second pass.
+        base_sigs = [] if _c1_only else super().generate_signals(data=data, symbols=symbols, only_approved=only_approved, only_warmup_ready=only_warmup_ready)
         target_symbols = symbols or list(data.keys())
         if 'ETH-USDT' not in target_symbols or 'ETH-USDT' not in data:
             return base_sigs
@@ -2065,7 +2062,7 @@ class V3Lab8Strategy(Lab10BaseStrategy):
             kept = [s for s in kept if not (s.symbol == 'BTC-USDT' and int(s.combo_id) == 1 and (s.side == 'BUY'))]
             kept.extend(self._regenerate_btc_c1_buy_vol_1_8(btc_m15, only_approved=only_approved, only_warmup_ready=only_warmup_ready))
         if 'ETH-USDT' in target_syms and eth_m15 is not None and (not eth_m15.empty):
-            h1_sigs = self._h1_both_1.generate_signals(data=data, symbols=['ETH-USDT'], only_approved=only_approved, only_warmup_ready=only_warmup_ready)
+            h1_sigs = self._h1_both_1.generate_signals(data=data, symbols=['ETH-USDT'], only_approved=only_approved, only_warmup_ready=only_warmup_ready, _c1_only=True)
             kept.extend((s for s in h1_sigs if s.symbol == 'ETH-USDT' and int(s.combo_id) == 1))
             eth_dt = ensure_dt(eth_m15)
             eth_15m = resample_ohlcv(eth_dt, '15min')
