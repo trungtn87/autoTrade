@@ -1,7 +1,7 @@
 """L2 strategy core: the one implementation used by live and by the lab.
 
-Single module on purpose: indicator, signal and NEW6 functions are copied
-verbatim from the final14 research code. Only definitions reachable from the
+Single module on purpose: indicator, signal and NEW6 functions derive
+from the final14 research code. Only definitions reachable from the
 live L2 path are kept; research harness code (CLI, pickles, simulators) is not
 part of this module. Change logic here only with a parity run.
 """
@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import itertools
+from math import isfinite
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 import pandas as pd
 
 def sma(s: pd.Series, n: int) -> pd.Series:
@@ -33,9 +35,14 @@ def rma(s: pd.Series, n: int) -> pd.Series:
             break
     else:
         return pd.Series(out, index=s.index)
-    for i in range(start, len(x)):
-        if np.isfinite(x[i]) and np.isfinite(out[i - 1]):
-            out[i] = (out[i - 1] * (n - 1) + x[i]) / n
+    # Keep the NumPy seed and the original binary64 multiply, add, divide.
+    # After a non-finite value the original recurrence never restarts.
+    prev = float(out[start - 1])
+    for i, value in enumerate(x[start:].tolist(), start):
+        if not (isfinite(value) and isfinite(prev)):
+            break
+        prev = (prev * (n - 1) + value) / n
+        out[i] = prev
     return pd.Series(out, index=s.index)
 
 
@@ -71,7 +78,16 @@ def mfi(df: pd.DataFrame, n: int = 14) -> pd.Series:
 
 def cci(close_or_source: pd.Series, high: pd.Series, low: pd.Series, n: int) -> pd.Series:
     src = close_or_source; ma = sma(src, n)
-    md = src.rolling(n, min_periods=n).apply(lambda a: np.mean(np.abs(a - np.mean(a))), raw=True)
+    if src.dtype == np.float64 and n in (9, 10) and len(src) >= n:
+        # Same contiguous float64 reductions as raw=True, one row per full window.
+        windows = sliding_window_view(src.to_numpy(), n)
+        valid = np.isfinite(windows).all(axis=1)
+        rows = windows[valid]
+        deviations = np.full(len(src), np.nan)
+        deviations[n-1:][valid] = np.mean(np.abs(rows - np.mean(rows, axis=1, keepdims=True)), axis=1)
+        md = pd.Series(deviations, index=src.index, name=src.name)
+    else:
+        md = src.rolling(n, min_periods=n).apply(lambda a: np.mean(np.abs(a - np.mean(a))), raw=True)
     return (src - ma) / (0.015 * md.replace(0, np.nan))
 
 
@@ -436,9 +452,13 @@ class OBConfig:
 
 def _confirmed_pivots(d:pd.DataFrame,n:int):
     h=d.high.to_numpy(float); l=d.low.to_numpy(float); ph=np.full(len(d),np.nan); pl=np.full(len(d),np.nan)
-    for j in range(n,len(d)-n):
-        if h[j] > np.max(np.r_[h[j-n:j],h[j+1:j+n+1]]): ph[j+n]=h[j]
-        if l[j] < np.min(np.r_[l[j-n:j],l[j+1:j+n+1]]): pl[j+n]=l[j]
+    if len(d) > 2*n:
+        # Strict on both sides (including ties and NaNs), confirmed n bars later.
+        for values, result, reduce, compare in ((h, ph, np.max, np.greater), (l, pl, np.min, np.less)):
+            windows = sliding_window_view(values, 2*n+1)
+            center = windows[:, n]
+            mask = compare(center, reduce(windows[:, :n], axis=1)) & compare(center, reduce(windows[:, n+1:], axis=1))
+            result[2*n:] = np.where(mask, center, np.nan)
     return ph,pl
 
 
@@ -449,10 +469,10 @@ def ob_context(df:pd.DataFrame,cfg:OBConfig=OBConfig())->pd.DataFrame:
     bull_lo=np.full(n,np.nan); bull_hi=np.full(n,np.nan); bear_lo=np.full(n,np.nan); bear_hi=np.full(n,np.nan)
     sh=sl=np.nan; sh_broken=sl_broken=False; blo=bhi=np.nan; bro=-1; elo=ehi=np.nan; ero=-1
     for i in range(n):
-        if np.isfinite(ph[i]): sh=ph[i]; sh_broken=False
-        if np.isfinite(pl[i]): sl=pl[i]; sl_broken=False
-        bull_bos=np.isfinite(sh) and not sh_broken and c[i]>sh
-        bear_bos=np.isfinite(sl) and not sl_broken and c[i]<sl
+        if isfinite(ph[i]): sh=ph[i]; sh_broken=False
+        if isfinite(pl[i]): sl=pl[i]; sl_broken=False
+        bull_bos=isfinite(sh) and not sh_broken and c[i]>sh
+        bear_bos=isfinite(sl) and not sl_broken and c[i]<sl
         if bull_bos:
             sh_broken=True
             for j in range(1,min(cfg.search_bars,i)+1):
@@ -463,11 +483,11 @@ def ob_context(df:pd.DataFrame,cfg:OBConfig=OBConfig())->pd.DataFrame:
             for j in range(1,min(cfg.search_bars,i)+1):
                 k=i-j
                 if c[k]>o[k]: elo,ehi,ero=l[k],h[k],k; break
-        if np.isfinite(blo) and ((i-bro)>cfg.max_age or c[i]<blo): blo=bhi=np.nan; bro=-1
-        if np.isfinite(ehi) and ((i-ero)>cfg.max_age or c[i]>ehi): elo=ehi=np.nan; ero=-1
-        danger=(A[i]*cfg.danger_atr) if np.isfinite(A[i]) else 0.0
-        buy[i]=np.isfinite(elo) and c[i]<=ehi and (elo-c[i])<=danger
-        sell[i]=np.isfinite(bhi) and c[i]>=blo and (c[i]-bhi)<=danger
+        if isfinite(blo) and ((i-bro)>cfg.max_age or c[i]<blo): blo=bhi=np.nan; bro=-1
+        if isfinite(ehi) and ((i-ero)>cfg.max_age or c[i]>ehi): elo=ehi=np.nan; ero=-1
+        danger=(A[i]*cfg.danger_atr) if isfinite(A[i]) else 0.0
+        buy[i]=isfinite(elo) and c[i]<=ehi and (elo-c[i])<=danger
+        sell[i]=isfinite(bhi) and c[i]>=blo and (c[i]-bhi)<=danger
         bull_lo[i]=blo; bull_hi[i]=bhi; bear_lo[i]=elo; bear_hi[i]=ehi
     return pd.DataFrame({'buy_blocked':buy,'sell_blocked':sell,'bull_ob_low':bull_lo,'bull_ob_high':bull_hi,'bear_ob_low':bear_lo,'bear_ob_high':bear_hi},index=d.index)
 
@@ -492,25 +512,31 @@ def smc_direction(df: pd.DataFrame, swing_len: int = 50, confluence: bool = Fals
     prev_internal_hi=np.nan; prev_internal_lo=np.nan
 
     def crossover(i, level, prev_level):
-        return i>0 and np.isfinite(level) and np.isfinite(prev_level) and c[i]>level and c[i-1]<=prev_level
+        return i>0 and isfinite(level) and isfinite(prev_level) and c[i]>level and c[i-1]<=prev_level
     def crossunder(i, level, prev_level):
-        return i>0 and np.isfinite(level) and np.isfinite(prev_level) and c[i]<level and c[i-1]>=prev_level
+        return i>0 and isfinite(level) and isfinite(prev_level) and c[i]<level and c[i-1]>=prev_level
 
+    def new_extremes(length):
+        # Pine compares the bar at i-length to the following length bars, through i.
+        highs = np.zeros(n, bool)
+        lows = np.zeros(n, bool)
+        if n > length:
+            highs[length:] = h[:-length] > sliding_window_view(h[1:], length).max(axis=1)
+            lows[length:] = l[:-length] < sliding_window_view(l[1:], length).min(axis=1)
+        return highs, lows
+
+    ilen=5
+    swing_highs, swing_lows = new_extremes(swing_len)
+    int_highs, int_lows = new_extremes(ilen)
     for i in range(n):
-        # Pine: high[L] > ta.highest(L), where highest covers current..L-1 bars.
-        swing_new_high = i>=swing_len and h[i-swing_len] > np.max(h[i-swing_len+1:i+1])
-        swing_new_low  = i>=swing_len and l[i-swing_len] < np.min(l[i-swing_len+1:i+1])
         old=swing_leg
-        if swing_new_high: swing_leg=0
-        elif swing_new_low: swing_leg=1
+        if swing_highs[i]: swing_leg=0
+        elif swing_lows[i]: swing_leg=1
         swing_change=swing_leg-old
 
-        ilen=5
-        int_new_high = i>=ilen and h[i-ilen] > np.max(h[i-ilen+1:i+1])
-        int_new_low  = i>=ilen and l[i-ilen] < np.min(l[i-ilen+1:i+1])
         oldi=internal_leg
-        if int_new_high: internal_leg=0
-        elif int_new_low: internal_leg=1
+        if int_highs[i]: internal_leg=0
+        elif int_lows[i]: internal_leg=1
         int_change=internal_leg-oldi
 
         prev_swing_hi=swing_hi; prev_swing_lo=swing_lo
@@ -535,13 +561,13 @@ def smc_direction(df: pd.DataFrame, swing_len: int = 50, confluence: bool = Fals
             rhs=min(c[i], o[i]-l[i])
             bullbar=upper>rhs; bearbar=upper<rhs
 
-        internal_bull_extra=(np.isfinite(internal_hi) and np.isfinite(swing_hi)
+        internal_bull_extra=(isfinite(internal_hi) and isfinite(swing_hi)
                              and internal_hi!=swing_hi and bullbar)
         if (not internal_hi_crossed and internal_bull_extra
             and crossover(i,internal_hi,prev_internal_hi)):
             internal_hi_crossed=True; internal_bias=1
 
-        internal_bear_extra=(np.isfinite(internal_lo) and np.isfinite(swing_lo)
+        internal_bear_extra=(isfinite(internal_lo) and isfinite(swing_lo)
                              and internal_lo!=swing_lo and bearbar)
         if (not internal_lo_crossed and internal_bear_extra
             and crossunder(i,internal_lo,prev_internal_lo)):
